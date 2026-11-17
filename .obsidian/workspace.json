@@ -188,6 +188,18 @@
       "bases:Crear nueva base": false
     }
   },
-  "active": "19ed971bbca30016",
-  "lastOpenFiles": []
+  "active": "4868852d08d02215",
+  "lastOpenFiles": [
+    "source/rules/rules.h",
+    "source/monitor/monitor.h",
+    "source/limits/limits.h",
+    "source/launcher/launcher.h",
+    "source/filter/filter.h",
+    "source/events/events.h",
+    "source/rules/rules.c",
+    "source/rules",
+    "source/monitor/monitor.c",
+    "source/monitor",
+    "source/limits/limits.c"
+  ]
 }
