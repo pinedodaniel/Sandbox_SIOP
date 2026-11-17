@@ -1,5 +1,9 @@
 # Proyecto SO: sandbox con análisis de comportamiento
 
+
+### NOTA: 
+En C no son .cpp y .hpp los archivos de especificacion y implementacion qson: .c y h.
+
 ## Qué es
 
 Un programa en C que ejecuta otro programa no confiable de forma controlada, lo restringe y registra lo que intenta hacer.
