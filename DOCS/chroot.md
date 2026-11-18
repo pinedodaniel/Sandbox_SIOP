@@ -49,7 +49,7 @@ devuelve 0 si furula y -1 si no (en caso d k no guarda el motivo en errno (no se
 MUY IMPORTANTE: despues de hacer un chroot(direccion) hay que hacer un chdir("/") para definir el directorio de trabajo como el mas alto posible
 
 Como implementarlo? Codigo Ejemplo:
-
+```c
 #define _DEFAULT_SOURCE
 #include <unistd.h>
 
@@ -98,3 +98,4 @@ int main() {
     // 4. A partir de aquí, tu código C ya está aislado y sin privilegios
     printf("Encerrado correctamente. Mi UID actual es: %d\n", getuid());
 }
+```

@@ -72,6 +72,22 @@ Se necesita este include:
 
 **Como se implementa:**
 Aqui tenemos una función en la que se aplica un filtro para ver como  funciona.
+
+1. Iniciar:
+`scmp_filter_ctx ctx = seccomp_init(SCMP_ACT_KILL_PROCESS);`
+Crea un filtro y se guarda la direccion del filtro en **ctx**.
+**Parametros:**
+- `SCMP_ACT_KILL_PROCESS`: lista blanca (todo prohibido salvo lo que permitas).
+- `SCMP_ACT_ALLOW`: lista negra (todo permitido salvo lo que prohíbas).
+
+2. Añadir
+`seccomp_rule_add(ctx, SCMP_ACT_ALLOW, permitidas[i], 0)`
+Se añade al filtro **ctx** las reglas `permitidas[i]` en este caso és un conjunto de reglas que se definen en un vecotor.
+
+3. bla
+
+4. ble
+
 ```c
 #include <seccomp.h>
 #include <stdio.h>

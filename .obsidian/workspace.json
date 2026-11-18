@@ -35,8 +35,7 @@
               "title": "chroot"
             }
           }
-        ],
-        "currentTab": 1
+        ]
       }
     ],
     "direction": "vertical"
@@ -203,11 +202,11 @@
       "bases:Crear nueva base": false
     }
   },
-  "active": "0ddb87aba31f13f1",
+  "active": "4868852d08d02215",
   "lastOpenFiles": [
+    "DOCS/chroot.md",
     "DOCS/Investigación.md",
     "README.md",
-    "DOCS/chroot.md",
     "algo",
     "Sin nombre 1",
     "DOCS",
