@@ -61,15 +61,59 @@ En el siguiente ejemplo se ponen ambos limites a 64 por lo tanto el programa sol
 struct rlimit rl = { .rlim_cur = 64, .rlim_max = 64 };
 setrlimit(RLIMIT_NOFILE, &rl);
 ```
-### seccomp:
+
+
+### Seccomp:
+Se necesita este include:
+`#include <seccomp.h>`
+
+**Que és:**
+És un filtro que el kernel consulta antes de ejecutar cualquier syscall (llamadas al sistema como open, write, read, pause, kill, etc.).
+
+**Como se implementa:**
+Aqui tenemos una función en la que se aplica un filtro para ver como  funciona.
+```c
+#include <seccomp.h>
+#include <stdio.h>
+
+int aplicar_seccomp(void) {
+    /* Por defecto: matar el proceso */
+    scmp_filter_ctx ctx = seccomp_init(SCMP_ACT_KILL_PROCESS);
+    if (ctx == NULL) { fprintf(stderr, "seccomp_init falló\n"); return -1; }
+
+    /* Syscalls permitidas (lista blanca) */
+    int permitidas[] = {
+        SCMP_SYS(read), SCMP_SYS(write), SCMP_SYS(exit), SCMP_SYS(exit_group),
+        SCMP_SYS(brk), SCMP_SYS(mmap), SCMP_SYS(munmap), SCMP_SYS(fstat),
+        SCMP_SYS(execve)   /* necesaria: el filtro ya está activo en el exec */
+    };
+
+    for (size_t i = 0; i < sizeof(permitidas) / sizeof(permitidas[0]); i++) {
+        if (seccomp_rule_add(ctx, SCMP_ACT_ALLOW, permitidas[i], 0) < 0) {
+            fprintf(stderr, "seccomp_rule_add falló\n");
+            seccomp_release(ctx);
+            return -1;
+        }
+    }
+
+    /* Ejemplo: open falla con EPERM en vez de matar */
+    seccomp_rule_add(ctx, SCMP_ACT_ERRNO(EPERM), SCMP_SYS(open), 0);
+
+    if (seccomp_load(ctx) < 0) {      /* aquí se instala de verdad */
+        fprintf(stderr, "seccomp_load falló\n");
+        seccomp_release(ctx);
+        return -1;
+    }
+    seccomp_release(ctx);              /* libera memoria; el filtro sigue activo */
+    return 0;
+}
+```
+
+### Chroot:
 
 
 
-### chroot:
-
-
-
-### ptrace:
+### Ptrace:
 
 
 

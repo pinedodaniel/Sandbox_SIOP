@@ -1,5 +1,5 @@
 En la práctica, usar chroot consiste en construir un "mini sistema operativo" dentro de una carpeta normal y luego encerrar un proceso dentro de ella. Si intentas ejecutar chroot sobre una carpeta vacía,
- fallará porque dentro de esa carpeta no habrá ni siquiera una terminal (/bin/bash o /bin/sh) que arrancar.
+fallará porque dentro de esa carpeta no habrá ni siquiera una terminal (/bin/bash o /bin/sh) que arrancar.
 
 
 Con Chroot entramos a un repo de archivos con permmisos menores, en este repo no podemos hacer c.. porque para el proceso no existe nada por encima
