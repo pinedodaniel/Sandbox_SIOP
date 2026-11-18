@@ -1,7 +1,7 @@
 # Proyecto SO: sandbox con análisis de comportamiento
 
 ### NOTA: 
-En C no son .cpp y .hpp los archivos de especificacion y implementacion qson: .c y h.
+En C no son .cpp y .hpp los archivos de especificacion y implementacion son: .c y .h
 
 ## Qué es
 
