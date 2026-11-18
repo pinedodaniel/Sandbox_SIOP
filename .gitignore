@@ -2,6 +2,7 @@
 *.d
 
 .obsidian/workspace.json
+.obsidian/workspace-mobile.json
 
 # Object files
 *.o
