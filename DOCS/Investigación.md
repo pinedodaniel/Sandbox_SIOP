@@ -6,7 +6,7 @@ Orden de como funciona:
 5. Se instala el filtro `seccomp`.
 6. `execv` del programa.
 
-### Setrlimit:
+## Setrlimit:
 #### Que hace
 Setrlimit, bàsicamente limita los recursos que puede consumir un processo.
 
@@ -63,7 +63,7 @@ setrlimit(RLIMIT_NOFILE, &rl);
 ```
 
 
-### Seccomp:
+## Seccomp:
 Se necesita este include:
 `#include <seccomp.h>`
 
@@ -100,7 +100,7 @@ Devuelve  0 si va bien -1 si falla en algo?
 
 3. Cargar
 `seccomp_load(ctx)`
-Hasta llegar a este paso se contruia el filtro. Este comando aplica el filtro y es irreversible.
+Hasta llegar a este paso se construia el filtro. Este comando aplica el filtro y es irreversible.
 
 4. Limpiar
 `seccomp_release(ctx);`
@@ -144,11 +144,73 @@ int aplicar_seccomp(void) {
 }
 ```
 
-### Chroot:
+## Chroot:
+
+### IMPLEMENTACION EN C:
+
+#### Libreria
+`#include <unistd.h>`
+
+#### Comando:
+`int chroot(const char *path);`
+
+devuelve 0 si furula y -1 si no (en caso d k no guarda el motivo en errno (no se que es))
+
+**MUY IMPORTANTE**: despues de hacer un chroot(direccion) hay que hacer un chdir("/") para definir el directorio de trabajo como el mas alto posible
+
+Como implementarlo? Codigo Ejemplo:
+```c
+#define _DEFAULT_SOURCE
+#include <unistd.h>
+
+int main() {
+	//DEFINES LAS "VARIABLES" del chroot antes de lanzar el comando
+    const char *nueva_raiz = "/tmp/jaula";
+    uid_t uid_limitado = 65534; // nobody (modificable a cualquier usuario que prefeiras, he elegido el nobody porque ya viene sin permisos)
+    gid_t gid_limitado = 65534; // nogroup (el codigo default para que no se meta en ningun subgrupo)
+
+    // 1. Cambiar la raíz del sistema de archivos para este proceso
+    if (chroot(nueva_raiz) != 0) {
+        perror("Error en chroot (¿ejecutaste con sudo?)");
+        return 1;
+    } 
+
+ 	//este if ya te ha hecho el chroot, solo te dara 1 si ha dado un error
+
+    // 2. OBLIGATORIO: mover el directorio actual al nuevo "/"
+    if (chdir("/") != 0) {
+        perror("Error en chdir");
+        return 1;
+    }
+
+    // 3. Soltar privilegios de root (equivalente a --groups='' y --userspec)
+    if (setgroups(0, NULL) != 0) {
+        perror("Error al limpiar grupos suplementarios");
+        return 1;
+    }
+	//aqui configuramos los grupos
+
+
+    if (setgid(gid_limitado) != 0) {
+        perror("Error en setgid");
+        return 1;
+    }
+	//aqui configuramos los subrgrupos
+
+    if (setuid(uid_limitado) != 0) {
+        perror("Error en setuid");
+        return 1;
+    }
+	//aqui configuramos el usuario y los permisos, aplicamos al proceso el permiso usuario x (uid en este caso)
 
 
 
-### Ptrace:
+    // 4. A partir de aquí, tu código C ya está aislado y sin privilegios
+    printf("Encerrado correctamente. Mi UID actual es: %d\n", getuid());
+}
+```
+
+## Ptrace:
 
 
 

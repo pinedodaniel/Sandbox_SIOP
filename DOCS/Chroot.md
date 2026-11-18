@@ -41,7 +41,7 @@ el /temp/jaula es el directorio NUESTRO, DE NUESTRO ORDENADOR que queremos arran
 ## IMPLEMENTACION EN C:
 
 #### Libreria
-#include <unistd.h>
+`#include <unistd.h>`
 
 #### Comando:
 int chroot(const char *path);
