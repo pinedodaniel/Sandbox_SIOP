@@ -1,7 +1,8 @@
 # Prerequisites
 *.d
 
-.obsidian
+.obsidian/workspace.json
+
 
 # Object files
 *.o

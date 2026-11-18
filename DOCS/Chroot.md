@@ -7,16 +7,18 @@ Con Chroot entramos a un repo de archivos con permmisos menores, en este repo no
 Permisos de la carpeta: La carpeta que hará de raíz y los ejecutables de su interior deben tener permisos de lectura y ejecución (chmod 755) para el usuario
 que vaya a operar dentro, y pertenecer a root:root para que nadie pueda alterar la estructura de la jaula desde dentro.
 
-sudo chroot [OPCIONES] NUEVO_ROOT [COMANDO [ARGUMENTOS...]]
+### Comando en terminal
+
+**sudo chroot [OPCIONES] NUEVO_ROOT [COMANDO [ARGUMENTOS...]]***
 
 [OPCIONES] (opcional): Modificadores que alteran los permisos o el directorio inicial
  antes de lanzar el proceso. Deben colocarse obligatoriamente antes de NUEVO_ROOT:
 
+##### Usuario
+**--userspec=usuario:grupo** — Cambia la identidad con la que se ejecutará el comando dentro de la jaula.
 
---userspec=usuario:grupo — Cambia la identidad con la que se ejecutará el comando dentro de la jaula.
-
---groups=grupo1,grupo2 — Define los grupos secundarios del proceso.
-
+##### Grupo
+**--groups=grupo1,grupo2** — Define los grupos secundarios del proceso.
 
 NUEVO_ROOT (obligatorio): Ruta original en nuestro ordenador que pasa a comportarse como jaula
 
@@ -27,26 +29,26 @@ Para evitar esto configuramos las opciones especificando los permisos de un usua
 Para poner un ejemplo usamos el usuario default en linux que es nobody, este no tiene permisos sobre nada pongamos 
 un directorio cualquiera que sera nuestra "jaula", el proceso al que queremos bajar permisos para que tenga los de nobody.
 
-El comando con chroot seria : sudo chroot --userspec=nobody:nogroup --groups='' /tmp/jaula /bin/bash
+##### Ejemplo
+El comando con chroot seria : **sudo chroot --userspec=nobody:nogroup --groups='' /tmp/jaula /bin/bash**
 
-el --groups='' es para que el usuario no entre en ningun grupo secundario de nobody (en este caso no tiene) pero es importante ponerlo para otro grupo que podria 
+el **--groups=**'' es para que el usuario no entre en ningun grupo secundario de nobody (en este caso no tiene) pero es importante ponerlo para otro grupo que podria 
 ser que si tenga subrgrupos con algun permiso distinto.
 
 el /temp/jaula es el directorio NUESTRO, DE NUESTRO ORDENADOR que queremos arrancar y que pase a ser como jaula. El /bin/bash es el directorio base que el vera
 
 
-IMPLEMENTACION EN C:
+## IMPLEMENTACION EN C:
 
-libreria: 
+#### Libreria
 #include <unistd.h>
 
-comando:
-
+#### Comando:
 int chroot(const char *path);
 
 devuelve 0 si furula y -1 si no (en caso d k no guarda el motivo en errno (no se que es))
 
-MUY IMPORTANTE: despues de hacer un chroot(direccion) hay que hacer un chdir("/") para definir el directorio de trabajo como el mas alto posible
+**MUY IMPORTANTE**: despues de hacer un chroot(direccion) hay que hacer un chdir("/") para definir el directorio de trabajo como el mas alto posible
 
 Como implementarlo? Codigo Ejemplo:
 ```c
@@ -98,4 +100,8 @@ int main() {
     // 4. A partir de aquí, tu código C ya está aislado y sin privilegios
     printf("Encerrado correctamente. Mi UID actual es: %d\n", getuid());
 }
+<<<<<<< HEAD:DOCS/chroot.md
 ```
+=======
+```
+>>>>>>> 996b035 (funcionamiento grandes rasgos chroot):DOCS/Chroot.md
