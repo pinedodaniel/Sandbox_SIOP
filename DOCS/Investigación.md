@@ -82,11 +82,14 @@ Crea un filtro y se guarda la direccion del filtro en **ctx**.
 
 2. Añadir
 `seccomp_rule_add(ctx, SCMP_ACT_ALLOW, permitidas[i], 0)`
-Se añade al filtro **ctx** las reglas `permitidas[i]` en este caso és un conjunto de reglas que se definen en un vecotor.
+Se añade al filtro **ctx** las reglas `permitidas[i]` en este caso és un conjunto de reglas que se definen en un vector.
+Devuelve  0 si va bien -1 si falla en algo?
 
-3. bla
+3. Cargar
 
-4. ble
+
+
+4. Limpiar
 
 ```c
 #include <seccomp.h>
