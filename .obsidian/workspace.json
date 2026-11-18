@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "DOCS/Investigación.md",
+                "file": "README.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Investigación"
+              "title": "README"
             }
           },
           {
@@ -35,7 +35,8 @@
               "title": "Investigación"
             }
           }
-        ]
+        ],
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -202,11 +203,11 @@
       "bases:Crear nueva base": false
     }
   },
-  "active": "4868852d08d02215",
+  "active": "79232c446c32ecda",
   "lastOpenFiles": [
-    "algo",
     "README.md",
     "DOCS/Investigación.md",
+    "algo",
     "Sin nombre 1",
     "DOCS",
     "source/rules/rules.h",
@@ -215,7 +216,6 @@
     "source/launcher/launcher.h",
     "source/filter/filter.h",
     "source/events/events.h",
-    "source/rules/rules.c",
-    "source/rules"
+    "source/rules/rules.c"
   ]
 }
