@@ -83,13 +83,29 @@ Crea un filtro y se guarda la direccion del filtro en **ctx**.
 2. Añadir
 `seccomp_rule_add(ctx, SCMP_ACT_ALLOW, permitidas[i], 0)`
 Se añade al filtro **ctx** las reglas `permitidas[i]` en este caso és un conjunto de reglas que se definen en un vector.
+
+| ACCION                  | QUE PASA                                                                             | CUANDO USARLA                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `SCMP_ACT_ALLOW`        | La syscall se ejecuta con normalidad                                                 | Lista blanca: lo que el programa sí puede hacer                      |
+| `SCMP_ACT_KILL_PROCESS` | Mata **todo el proceso** (con todos sus hilos) con `SIGSYS`                          | Acción por defecto en modo estricto                                  |
+| `SCMP_ACT_KILL_THREAD`  | Mata **solo el hilo** que hizo la syscall                                            | Casi nunca; solo si hay hilos y quieres matar uno                    |
+| `SCMP_ACT_ERRNO(e)`     | La syscall **no se ejecuta** y devuelve `-1` con `errno = e`; el programa sigue vivo | Modo permisivo: que el programa se entere de que no puede, sin morir |
+| `SCMP_ACT_TRAP`         | Envía `SIGSYS` al proceso, que **puede capturarla** con un manejador                 | Depuración o emular syscalls                                         |
+| `SCMP_ACT_TRACE(x)`     | Avisa a un `ptrace` que esté vigilando; `x` es un valor que le llega al monitor      | El puente con vuestro módulo `ptrace`                                |
+| `SCMP_ACT_LOG`          | La deja pasar pero la **registra** en el log del kernel                              | Observar sin bloquear                                                |
+| `SCMP_ACT_NOTIFY`       | Pasa la decisión a un proceso en espacio de usuario (el supervisor)                  | Avanzado; requiere kernel reciente                                   |
+
+
 Devuelve  0 si va bien -1 si falla en algo?
 
 3. Cargar
-
-
+`seccomp_load(ctx)`
+Hasta llegar a este paso se contruia el filtro. Este comando aplica el filtro y es irreversible.
 
 4. Limpiar
+`seccomp_release(ctx);`
+Vacia memoria del puntero **ctx**.
+El filtro sigue activo.
 
 ```c
 #include <seccomp.h>
