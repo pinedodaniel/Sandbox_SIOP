@@ -100,8 +100,4 @@ int main() {
     // 4. A partir de aquí, tu código C ya está aislado y sin privilegios
     printf("Encerrado correctamente. Mi UID actual es: %d\n", getuid());
 }
-<<<<<<< HEAD:DOCS/chroot.md
 ```
-=======
-```
->>>>>>> 996b035 (funcionamiento grandes rasgos chroot):DOCS/Chroot.md
