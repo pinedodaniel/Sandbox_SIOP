@@ -1,3 +1,5 @@
+#### Al final hay una analogia para entenderlo todo
+
 Orden de como funciona:
 1. El sandbox arranca como root (o con `sudo`).
 2. En el hijo, tras `fork()`: `chroot()` y luego `chdir("/")`.
