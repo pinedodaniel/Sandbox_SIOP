@@ -164,7 +164,7 @@ int aplicar_seccomp(void) {
 #### Comando:
 `int chroot(const char *path);`
 
-devuelve 0 si furula y -1 si no (en caso d k no guarda el motivo en errno (no se que es))
+devuelve 0 si va y -1 si no (en caso de que no guarda el motivo en errno (variable donde se gurdan los errores)
 
 **MUY IMPORTANTE**: despues de hacer un chroot(direccion) hay que hacer un chdir("/") para definir el directorio de trabajo como el mas alto posible
 
