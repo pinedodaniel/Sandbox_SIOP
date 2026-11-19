@@ -6,6 +6,8 @@ Orden de como funciona:
 5. Se instala el filtro `seccomp`.
 6. `execv` del programa.
 
+---
+
 ## Setrlimit:
 #### Que hace
 Setrlimit, bàsicamente limita los recursos que puede consumir un processo.
@@ -15,7 +17,7 @@ Este es el include necesario:
 `#include <sys/resource.h>`
 
 La funcion esta especificada de la siguiente manera:
-`int setrlimit(int resource, const struct rlimit *rlim);´
+`int setrlimit(int resource, const struct rlimit *rlim);`
 
 La llamada devuelve:
 - 0 si todo va bien.
@@ -61,6 +63,9 @@ En el siguiente ejemplo se ponen ambos limites a 64 por lo tanto el programa sol
 struct rlimit rl = { .rlim_cur = 64, .rlim_max = 64 };
 setrlimit(RLIMIT_NOFILE, &rl);
 ```
+
+
+---
 
 
 ## Seccomp:
@@ -144,6 +149,9 @@ int aplicar_seccomp(void) {
 }
 ```
 
+
+---
+
 ## Chroot:
 
 ### IMPLEMENTACION EN C:
@@ -210,9 +218,91 @@ int main() {
 }
 ```
 
+
+---
+
 ## Ptrace:
 
+Se declara de la siguiente manera:
+`long ptrace(enum __ptrace_request request, pid_t pid, void *addr, void *data);`
+
+### Opciones
+
+Hay muchissimas opciones para verlas todas id a ptrace-resumen.md 
+aqui hay las mas relevantes.
+
+| Dónde         | Request / opción                        | Para qué                                          |
+| ------------- | --------------------------------------- | ------------------------------------------------- |
+| Hijo          | `PTRACE_TRACEME`                        | Declararse vigilado antes del `execv`.            |
+| Padre, config | `PTRACE_SETOPTIONS` + `TRACESECCOMP`    | Enterarse cuando salta `SCMP_ACT_TRACE`.          |
+| Padre, config | `PTRACE_O_EXITKILL`                     | Que el hijo muera si el padre muere.              |
+| Padre, config | `TRACEFORK \| TRACEVFORK \| TRACECLONE` | Solo si permites crear procesos o hilos.          |
+| Padre, bucle  | `PTRACE_CONT`                           | Reanudar al hijo (reenviando la señal en `data`). |
+| Padre, bucle  | `PTRACE_GETREGS` (o `GET_SYSCALL_INFO`) | Saber qué syscall y con qué argumentos.           |
+| Padre, bucle  | `PTRACE_PEEKDATA`                       | Leer rutas y cadenas de la memoria del hijo.      |
+| Padre, bucle  | `PTRACE_GETEVENTMSG`                    | Distinguir qué regla `TRACE(x)` saltó.            |
+| Opcional      | `PTRACE_SETREGS`                        | Anular o falsear una syscall.                     |
+
+
+
+**Cómo funciona con seccomp**
+
+1. El hijo se declara vigilado (`PTRACE_TRACEME`).
+2. Instalas el filtro con `SCMP_ACT_TRACE(x)` para las syscalls que quieres ver (por ejemplo `openat`).
+3. Cuando el hijo la llama, el kernel **lo congela** y despierta al padre en su `waitpid`.
+4. El padre lee los registros (qué syscall, qué argumentos), lee la memoria del hijo (la ruta) y lo reanuda o lo mata.
 
 
 
 
+---
+
+
+## wait4():
+Es como un waitpid() pero con la diferencia de que guarda que ha hecho el hijo
+Se declara asi:
+`pid_t wait4(pid_t pid, int *wstatus, int options, struct rusage *rusage);`
+
+
+Con los mismos parametros de waitpid y el struct rusage que guarda en los campos del struct:
+- `ru_utime` ->Tiempo de CPU en modo usuario (`struct timeval`).
+- `ru_stime`->Tiempo de CPU en modo kernel (mucho `stime` indica muchas syscalls).
+- `ru_maxrss`->Memoria residente máxima, en **KB** en Linux.
+- `ru_minflt`->Fallos de página sin y con acceso a disco.
+- `ru_nvcsw`->Cambios de contexto voluntarios e involuntarios.
+
+---
+
+## Analogia:
+
+Imagina que el sandbox es una **cárcel de máxima seguridad** y tu programa es un **preso nuevo** al que quieres tener controlado. El orden del proceso es el orden en que lo vas preparando:
+
+**1. Empiezas como director (root).** Solo el director tiene llaves para montar todas las medidas de seguridad. Por eso el sandbox arranca con permisos de root: sin ellos no podrías aplicar lo siguiente.
+
+**2. `fork()`: llega el preso.** Se crea el proceso hijo. Todo lo que sigue se le aplica solo a él, no al director.
+
+**3. `chroot()` + `chdir("/")`: lo metes en su celda.**  
+`chroot("/tmp/jaula")` es decirle: “tu mundo entero es esta celda”. Para él, `/tmp/jaula` pasa a ser “la raíz de todo” y no puede ver ningún pasillo ni edificio de fuera. El `chdir("/")` es **colocarlo físicamente dentro de la celda**. Sin eso, el preso tendría el cuerpo todavía en el pasillo (su directorio de trabajo antiguo) aunque le hayas dicho que su mundo es la celda, y eso es una fuga.
+
+**4. `setgroups`, `setgid`, `setuid`: le quitas el uniforme de director.**  
+Hasta ahora el preso conservaba las llaves y credenciales de root. Le quitas la placa de los grupos especiales (`setgroups`), le cambias de departamento (`setgid`) y le pones el uniforme de “nobody” (`setuid`), un usuario sin ningún permiso. Importa el **orden**: si te quitas primero el uniforme de director (`setuid`), ya no tienes autoridad para cambiarte lo demás. Y a partir de aquí **no hay vuelta atrás**.
+
+**5. `setrlimit`: le racionas los recursos.**  
+Es el reglamento de la celda: máximo 64 ficheros abiertos (como máximo 64 libros de la biblioteca), un tiempo de CPU limitado (tiempo de patio), memoria limitada (espacio en la celda), etc. El límite de velocidad de tu analogía encaja aquí:
+
+- **Soft** = la señal de 80 km/h: si te pasas, te multan (empiezan a fallar cosas).
+- **Hard** = lo máximo que el coche da: ni queriendo puedes pasarlo.
+
+**6. `seccomp`: la lista de acciones permitidas.**  
+Los syscalls son las “peticiones” que el preso le hace al kernel (el funcionario de la cárcel): abrir un fichero, escribir, matar a otro proceso... Seccomp es un **guardia en la puerta de la celda con una lista**:
+
+- `SCMP_ACT_KILL_PROCESS` por defecto = “si lo que pides no está en la lista, te elimino”.
+- `SCMP_ACT_ALLOW` = las cosas de la lista blanca (`read`, `write`, `exit`...), que sí puede hacer.
+- `SCMP_ACT_ERRNO(EPERM)` = “eso no puedes, pero no te castigo”: te digo que no y sigues vivo.
+- `seccomp_load` = el guardia empieza a trabajar. **Irreversible**: no se puede despedir al guardia.
+- `seccomp_release` = tirar el papel borrador donde apuntaste la lista; el guardia ya la tiene memorizada.
+
+**7. `execv`: por fin empieza su condena.**  
+Ahora sí, le entregas el programa real que va a ejecutar. Ya está en su celda, sin credenciales, con recursos limitados y vigilado. Por eso `execve` debe estar en la lista blanca: el guardia ya está activo cuando el preso hace esa última petición.
+
+**Resumen del orden:** primero lo encierras (chroot), luego le quitas los poderes (setuid), después le pones límites (setrlimit), luego lo vigilas (seccomp) y solo entonces lo dejas actuar (execv). Si cambias el orden, el preso puede escapar o tú mismo te quedas sin permisos para terminar de prepararlo.
