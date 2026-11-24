@@ -6,6 +6,6 @@
   de la cpu en el momento en else { que se detuvo. I maquina devuelve la
   arquitectura del processador*/
 
-static void imprimir_syscall(const struct user_regs_struct *regs, int maquina);
+void imprimir_syscall(const struct user_regs_struct *regs, int maquina);
 
 #endif
