@@ -31,8 +31,18 @@ static int groups() {
   return 0;
 }
 
-static void gid();
+static int gid(int gid) {
+   if (setgid(gid) != 0) {
+        perror("Error en setgid");
+        return 1;
+    }
+    return 0;
+}
 
-static int uid() {
-    
+static int uid(int uid) {
+    if(setuid(uid) != 0) {
+        perror("Error en setuid");
+        return 1;
+    }
+    return 0;
 }
