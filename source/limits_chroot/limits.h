@@ -3,7 +3,7 @@
 
 #include <unistd.h>
 
-static void crood();
+static int crood();
 
 static void cdir();
 
@@ -11,6 +11,6 @@ static void groups();
 
 static void gid();
 
-static void uid();
+static int uid();
 
 #endif
