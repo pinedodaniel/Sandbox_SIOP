@@ -6,7 +6,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-static int crood() {
+int crood() {
   const char *nueva_raiz = "/tmp/jaula";
   if (mkdir("/tmp/jaula", 0755) == -1 && errno != EEXIST) {
     perror("mkdir");
@@ -19,7 +19,7 @@ static int crood() {
   return 0;
 }
 
-static int cdir() {
+int cdir() {
   if (chdir("/") != 0) {
     perror("Error en chdir");
     return 1;
@@ -27,7 +27,7 @@ static int cdir() {
   return 0;
 }
 
-static int groups() {
+int groups() {
   if (setgroups(0, NULL) != 0) {
     perror("Error al limpiar grupos suplementarios");
     return 1;
@@ -35,7 +35,7 @@ static int groups() {
   return 0;
 }
 
-static int gid(int gid) {
+int gid(int gid) {
   if (setgid(gid) != 0) {
     perror("Error en setgid");
     return 1;
@@ -43,7 +43,7 @@ static int gid(int gid) {
   return 0;
 }
 
-static int uid(int uid) {
+int uid(int uid) {
   if (setuid(uid) != 0) {
     perror("Error en setuid");
     return 1;

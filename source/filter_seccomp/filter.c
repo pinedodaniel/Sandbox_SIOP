@@ -2,13 +2,13 @@
 #include <seccomp.h>
 #include <stdio.h>
 
-static scmp_filter_ctx crear_filtro()
+scmp_filter_ctx crear_filtro()
 {
   scmp_filter_ctx ctx = seccomp_init(SCMP_ACT_KILL_PROCESS);
   return ctx;
 }
 
-static int añadir_filtros(scmp_filter_ctx ctx)
+int añadir_filtros(scmp_filter_ctx ctx)
 {
   int codigo = 0;
   int permitidas[] = {SCMP_SYS(read), SCMP_SYS(write), SCMP_SYS(brk),
@@ -31,7 +31,7 @@ static int añadir_filtros(scmp_filter_ctx ctx)
   return codigo;
 }
 
-static int cargar_filtro(scmp_filter_ctx ctx)
+int cargar_filtro(scmp_filter_ctx ctx)
 {
   if (seccomp_load(ctx) < 0)
   {
