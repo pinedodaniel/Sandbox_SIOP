@@ -1,10 +1,13 @@
 #include <errno.h>
 #include <fcntl.h>
+#include <libaudit.h>
 #include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/ptrace.h>
 #include <sys/types.h>
+#include <sys/user.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -61,10 +64,24 @@ int main(int argc, char *argv[]) {
 
   } else {
     int status;
+    int entrada;
     pid_t terminado = wait(&status);
     // OBLIGATORIO: SI EL PROCESO "MALICIOSO HIJO" SE EJECUTA CORRECTAMENTE QUE
     // ACABE EN 0
-
+    int maquina = audit_detect_machine();
+    while (waitpid(pid, &status, 0) != -1) {
+      if (WIFEXITED(status)) {
+        break;
+      }
+      if (WIFSTOPPED(status)) {
+        if (entrada) {
+          struct user_regs_struct regs;
+          ptrace(PTRACE_GETREGS, pid, NULL,
+                 &regs); // guardo los registros en regs
+          imprimir_syscall(&regs, maquina);
+        }
+      }
+    }
     if (terminado < 0) {
       perror("WAIT FALLO: \n");
     }
