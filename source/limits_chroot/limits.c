@@ -17,4 +17,6 @@ static void groups();
 
 static void gid();
 
-static void uid();
+static int uid() {
+    
+}
