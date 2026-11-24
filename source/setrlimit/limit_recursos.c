@@ -3,7 +3,7 @@
 #include <sys/resource.h>
 
 // Funcion auxiliar para establecer un limite
-static int fijar_limite(int recurso,
+int fijar_limite(int recurso,
                         rlim_t soft,
                         rlim_t hard)
 {

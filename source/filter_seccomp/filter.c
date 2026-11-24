@@ -35,7 +35,7 @@ int cargar_filtro(scmp_filter_ctx ctx)
 {
   if (seccomp_load(ctx) < 0)
   {
-    fprint(stderr, "seccomp load falló\n");
+    fprintf(stderr, "seccomp load falló\n");
     seccomp_release(ctx);
     return -1;
   }
