@@ -1,0 +1,16 @@
+Programa	Comportamiento	Qué debe detectar la sandbox
+normal.c	Imprime un mensaje y termina	Ejecución normal
+
+proceso_hijo.c	 -> Crea un proceso hijo	Creación de procesos
+
+proceso_nieto.c	 -> Un hijo crea otro hijo	Descendientes indirectos
+
+proceso_segundo_plano.c	 -> Un hijo continúa cuando termina su padre	Procesos supervivientes
+
+consumo_cpu.c	Realiza - > cálculos intensivos	Consumo excesivo de CPU
+
+consumo_memoria.c	-> Reserva memoria progresivamente hasta un límite de prueba	Consumo de memoria
+
+acceso_ficheros.c	-> Intenta acceder a un fichero de prueba restringido	Acceso no autorizado
+
+conexion_red.c	-> Intenta conectarse a un servidor local de prueba	Actividad de red
