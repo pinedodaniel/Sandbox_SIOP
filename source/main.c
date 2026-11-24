@@ -36,7 +36,7 @@ int main(int argc, char *argv[]){
     //hijo
     if (pid==0){
 
-        //lanzador y bajada de permisos
+        //lanzador y bajada de permisos (chroot)
         int jaula = crood();
         if (jaula==1){
             exit (-1);
@@ -54,7 +54,9 @@ int main(int argc, char *argv[]){
             exit (-1);
         }
 
-        //chroot
+        //ptrace para que el padre pueda vigilarle
+        ptrace(PTRACE_TRACEME, 0, NULL, NULL);
+        raise(SIGSTOP);
 
 
         // execlp("./" nprograma) ( de el hijo el programa sospechoso)
@@ -63,7 +65,17 @@ int main(int argc, char *argv[]){
     else{
         int status;
         pid_t terminado= wait(&status);
+
+        //while (1){
+        //      ptrace(PTRACE_SYSCALL, pid_hijo, NULL, 0);
+        //      waitpid(pid_hijo, &status, 0);
+        //  }
+
+
+
         //OBLIGATORIO: SI EL PROCESO "MALICIOSO HIJO" SE EJECUTA CORRECTAMENTE QUE ACABE EN 0
+
+        //MIENTRAS EL HIJO NO TERMINA PADRE VIIGILA HIJO HASTA QUE TRMINE
 
         if (terminado <0){
             perror ("WAIT FALLO: \n");
