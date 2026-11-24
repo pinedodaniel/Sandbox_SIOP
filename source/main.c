@@ -116,6 +116,7 @@ int main(int argc, char *argv[]) {
     ptrace(PTRACE_SETOPTIONS, pid, 0,
            PTRACE_O_TRACESECCOMP | PTRACE_O_EXITKILL | PTRACE_O_TRACEFORK |
                PTRACE_O_TRACECLONE | PTRACE_O_TRACEVFORK);
+
     ptrace(PTRACE_CONT, pid, NULL, NULL);
 
     char nombre[20] = "benigno";
@@ -155,7 +156,8 @@ int main(int argc, char *argv[]) {
           ptrace(PTRACE_CONT, (pid_t)new_pid, NULL, NULL);
         }
         ptrace(PTRACE_CONT, wpid, NULL, NULL);
-        continue;
+        continue; // salta todo lo que queda de bucle i va a la siguiente
+                  // iteracion de while.
       }
 
       if (event == PTRACE_EVENT_SECCOMP) {
@@ -167,26 +169,34 @@ int main(int argc, char *argv[]) {
         int sospechosa = 0;
         if (sc) {
           const char *peligrosas[] = {
-              /* Proceso / ejecucion */
-              "execve",     "execveat",     "fork",        "vfork",
-              "clone",      "clone3",
-              /* Ficheros */
-              "open",       "openat",       "openat2",     "creat",
-              "unlink",     "unlinkat",     "rename",      "renameat",
-              "renameat2",
-              /* Red */
-              "socket",     "connect",      "bind",        "listen",
-              "accept",     "accept4",      "sendto",      "sendmsg",
-              "sendmmsg",   "recvfrom",     "recvmsg",     "recvmmsg",
-              /* Sistema / privilegios */
-              "ptrace",     "mount",        "umount2",     "pivot_root",
-              "setuid",     "setgid",       "setreuid",    "setregid",
-              "setresuid",  "setresgid",    "setgroups",   "capset",
-              "unshare",    "setns",        "init_module", "finit_module",
-              "delete_module", "kexec_load", "kexec_file_load", "reboot",
-              "chroot",     "kill",         "tkill",       "tgkill",
+              "execve",       "execveat",
+              "fork",         "vfork",
+              "clone",        "clone3",
+              "open",         "openat",
+              "openat2",      "creat",
+              "unlink",       "unlinkat",
+              "rename",       "renameat",
+              "renameat2",    "socket",
+              "connect",      "bind",
+              "listen",       "accept",
+              "accept4",      "sendto",
+              "sendmsg",      "sendmmsg",
+              "recvfrom",     "recvmsg",
+              "recvmmsg",     "ptrace",
+              "mount",        "umount2",
+              "pivot_root",   "setuid",
+              "setgid",       "setreuid",
+              "setregid",     "setresuid",
+              "setresgid",    "setgroups",
+              "capset",       "unshare",
+              "setns",        "init_module",
+              "finit_module", "delete_module",
+              "kexec_load",   "kexec_file_load",
+              "reboot",       "chroot",
+              "kill",         "tkill",
+              "tgkill",
           };
-          for (int i = 0; i < (int)(sizeof(peligrosas) / sizeof(*peligrosas)); i++) {
+          for (int i = 0; i < 51; i++) {
             if (strcmp(sc, peligrosas[i]) == 0) {
               sospechosa = 1;
               break;
