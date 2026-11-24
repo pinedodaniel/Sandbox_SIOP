@@ -26,10 +26,11 @@ int main(int argc, char *argv[]) {
     printf("ERROR: Numero de parametros incorrecto\n");
     exit(-1);
   }
-
-  char politica[] = argv[1];
-  char conf[] = argv[2];
-  char nprograma[] = argv[3];
+  /*
+    char politica[] = argv[1];
+    char conf[] = argv[2];
+  */
+  char *nprograma = argv[3];
 
   int pid = fork();
 
@@ -88,9 +89,7 @@ int main(int argc, char *argv[]) {
       exit(-1);
     }
 
-    // chroot
-
-    // execlp("./" nprograma) ( de el hijo el programa sospechoso)
+    execlp(nprograma, nprograma, (char *)NULL);
 
   } else {
     int status;
