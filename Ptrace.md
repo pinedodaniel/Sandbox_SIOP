@@ -123,12 +123,12 @@ int main(void)
 
 Tabla registros de llamadas
 
-|Registro|Argumento|
-|---|---|
-|`rdi`|Primer argumento|
-|`rsi`|Segundo|
-|`rdx`|Tercero|
-|`r10`|Cuarto|
-|`r8`|Quinto|
-|`r9`|Sexto|
-|`rax`|Resultado o salida|
+| Registro | Argumento          |
+| -------- | ------------------ |
+| `rdi`    | Primer argumento   |
+| `rsi`    | Segundo            |
+| `rdx`    | Tercero            |
+| `r10`    | Cuarto             |
+| `r8`     | Quinto             |
+| `r9`     | Sexto              |
+| `rax`    | Resultado o salida |
