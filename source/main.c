@@ -33,11 +33,27 @@ int main(int argc, char *argv[]){
         exit (-1);
     }
 
+    //hijo
     if (pid==0){
 
-        //hijo
+        //lanzador y bajada de permisos
+        int jaula = crood();
+        if (jaula==1){
+            exit (-1);
+        }
 
-        //lanzador
+        int cdir1 = cdir();
+        int grupos = groups();
+        if (cdir1==1 || grupos==1){
+            exit (-1);
+        }
+
+        int gid1 = gid(65534);
+        int uid1 = uid(65534);
+        if (gid1==1 || uid1==1){
+            exit (-1);
+        }
+
         //chroot
 
 
