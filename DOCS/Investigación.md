@@ -1,72 +1,458 @@
-#### Al final hay una analogia para entenderlo todo
+# Limitación de recursos con `setrlimit()` – Proyecto Sandbox SIOP
 
-Orden de como funciona:
-1. El sandbox arranca como root (o con `sudo`).
-2. En el hijo, tras `fork()`: `chroot()` y luego `chdir("/")`.
-3. Se baja privilegios: `setgroups`, `setgid`, `setuid`.
-4. Se aplican los `setrlimit`.
-5. Se instala el filtro `seccomp`.
-6. `execv` del programa.
+## 1. Orden de funcionamiento de la sandbox
+
+El objetivo es ejecutar un programa dentro de un entorno restringido para evitar que pueda consumir recursos ilimitados o realizar determinadas operaciones peligrosas.
+
+El orden general de ejecución será:
+
+1. **Inicio:** la sandbox arranca con los permisos necesarios (por ejemplo, utilizando `sudo` si vamos a utilizar `chroot()`).
+2. **`fork()`:** crea un proceso hijo, que será el encargado de ejecutar el programa que queremos analizar.
+3. **`chroot()` y `chdir("/")`:** cambia el directorio raíz visible para el hijo y sitúa su directorio de trabajo en `/`.
+4. **`setgroups()`, `setgid()` y `setuid()`:** elimina grupos suplementarios y reduce los privilegios del hijo para que no siga ejecutándose como root.
+5. **`setrlimit()`:** establece los límites de recursos (CPU, memoria, archivos abiertos, etc.).
+6. **`seccomp`:** se establece `no_new_privs` y se instala un filtro para restringir las llamadas al sistema permitidas.
+7. **`execv()`:** ejecuta el programa que queremos analizar, manteniendo las restricciones establecidas.
+
+**Importante:** no es necesario ejecutar como root para utilizar `setrlimit()` dentro de los límites permitidos. Los privilegios elevados se necesitan para determinadas operaciones de aislamiento, como `chroot()`. Además, `chroot()` por sí solo no constituye una sandbox segura.
 
 ---
 
-## Setrlimit:
-#### Que hace
-Setrlimit, bàsicamente limita los recursos que puede consumir un processo.
+## 2. ¿Qué es `setrlimit()`?
 
-#### Como se implementa
-Este es el include necesario:
-`#include <sys/resource.h>`
+`setrlimit()` es una llamada al sistema de Linux que permite establecer límites sobre los recursos que puede consumir un proceso.
 
-La funcion esta especificada de la siguiente manera:
-`int setrlimit(int resource, const struct rlimit *rlim);`
+Por ejemplo, podemos impedir que un programa:
 
-La llamada devuelve:
-- 0 si todo va bien.
-- -1 si hay algún error.
+- Consuma demasiado tiempo de CPU.
+- Reserve una cantidad excesiva de memoria virtual.
+- Mantenga demasiados archivos o sockets abiertos.
+- Genere archivos demasiado grandes.
+- Genere volcados de memoria (*core dumps*).
 
+Esto resulta útil para nuestra sandbox porque, si un programa empieza a consumir demasiados recursos, el propio sistema operativo aplicará las restricciones que hayamos configurado.
 
-**Que es `resource` ?**
-Es lo que quieres limitar:
+### 2.1. ¿Cómo se implementa?
 
-| Constante     | Recurso                                    |
-| ------------- | ------------------------------------------ |
-| RLIMIT_CPU    | Segundos de CPU                            |
-| RLIMIT_AS     | Memoria virtual total (bytes)              |
-| RLIMIT_NOFILE | Nº de ficheros abiertos                    |
-| RLIMIT_NPROC  | Nº de procesos del usuario                 |
-| RLIMIT_FSIZE  | Tamaño máximo de un fichero que se escribe |
-| RLIMIT_STACK  | Tamaño de la pila                          |
-| RLIMIT_CORE   | Tamaño del core dump                       |
+Primero debemos incluir:
 
+```c
+#include <sys/resource.h>
+```
 
-**Que es `const struct rlimit *rlim`?**
+La función tiene la siguiente declaración:
 
-Es un struct con dos valores el *hard limit* y el *soft limit*. Siempre se declara asi:
+```c
+int setrlimit(int resource, const struct rlimit *rlim);
+```
+
+**¿Qué significa cada parámetro?**
+
+- `resource`: indica qué recurso queremos limitar.
+- `rlim`: puntero a una estructura que contiene los límites que queremos establecer.
+
+**Valor de retorno:**
+
+- `0`: la operación se ha realizado correctamente.
+- `-1`: ha ocurrido un error y se establece `errno`.
+
+Podemos utilizar `perror()` para mostrar información del error.
+
+---
+
+## 3. Primer parámetro: `resource`
+
+Es el recurso que queremos limitar. Algunas de las constantes que podemos utilizar son:
+
+| Constante | ¿Qué limita? |
+|---|---|
+| `RLIMIT_CPU` | Tiempo de CPU consumido por el proceso, en segundos. |
+| `RLIMIT_AS` | Tamaño máximo del espacio de direcciones virtuales, en bytes. |
+| `RLIMIT_NOFILE` | Número máximo permitido de descriptores de archivo abiertos. |
+| `RLIMIT_NPROC` | Número de procesos/hilos asociados al usuario real. |
+| `RLIMIT_FSIZE` | Tamaño máximo de los archivos que puede generar o ampliar. |
+| `RLIMIT_STACK` | Tamaño máximo de la pila (*stack*). |
+| `RLIMIT_CORE` | Tamaño máximo de los volcados de memoria (*core dumps*). |
+
+### Consideraciones importantes
+
+**`RLIMIT_CPU`:**
+
+Limita el tiempo que el programa consume utilizando CPU, no el tiempo total que permanece ejecutándose.
+
+Por ejemplo, `sleep(100)` espera 100 segundos, pero prácticamente no consume CPU. Por tanto, este límite no sustituye al timeout que implementará el supervisor.
+
+**`RLIMIT_AS`:**
+
+Limita el espacio de memoria virtual del proceso, no exactamente la RAM física que está utilizando.
+
+**`RLIMIT_NOFILE`:**
+
+Controla los descriptores abiertos simultáneamente. También cuentan los descriptores correspondientes a pipes y sockets.
+
+**`RLIMIT_NPROC`:**
+
+No limita únicamente los hijos de nuestra sandbox. En Linux, afecta al conjunto de procesos e hilos asociados al mismo usuario real y tiene excepciones para procesos privilegiados.
+
+---
+
+## 4. Segundo parámetro: `const struct rlimit *rlim`
+
+Este parámetro es un puntero a una estructura `rlimit`, que contiene dos valores:
+
 ```c
 struct rlimit {
-    rlim_t rlim_cur = 65;  /* Soft limit (los valores si pueden cambiarse)*/
-    rlim_t rlim_max = 80;  /* Hard limit (los valores si pueden cambiarse)*/
+    rlim_t rlim_cur; // Soft limit
+    rlim_t rlim_max; // Hard limit
 };
 ```
 
-Para que sirve cada uno? Pues una analogia de la IA para entenderlo es esta:
-Imagina un límite de velocidad:
-- **Soft** = el límite que pone la señal (80 km/h). Es el que te multan.
-- **Hard** = lo máximo que el coche puede dar. No puedes configurar la señal por encima.
+Esta es la forma de la estructura que proporciona el sistema. **No tenemos que volver a definirla**, porque ya existe en `<sys/resource.h>`.
 
-Es decir que un processo puede pasar el soft limit pero entonces empezara a fallar y, por ejemplo, habra forks que no funcionen.
+Para declarar una variable y asignarle valores, hacemos lo siguiente:
 
-Y a partir del hard el processo no puede pasar.
-
-**Ejemplo:**
-En el siguiente ejemplo se ponen ambos limites a 64 por lo tanto el programa solo podra abrir 64 ficheros.
 ```c
-struct rlimit rl = { .rlim_cur = 64, .rlim_max = 64 };
-setrlimit(RLIMIT_NOFILE, &rl);
+struct rlimit rl = {
+    .rlim_cur = 65,
+    .rlim_max = 80
+};
 ```
 
+### 4.1. ¿Qué es el soft limit?
 
+El **soft limit (`rlim_cur`)** es el límite que el sistema operativo aplica normalmente al recurso.
+
+Por ejemplo:
+
+```c
+.rlim_cur = 65
+```
+
+Si corresponde a `RLIMIT_NOFILE`, el proceso tendrá un límite de 65 descriptores abiertos simultáneamente.
+
+Cuando se alcanza el soft limit, el comportamiento depende del recurso: una operación puede fallar o el proceso puede recibir una señal.
+
+### 4.2. ¿Qué es el hard limit?
+
+El **hard limit (`rlim_max`)** es el máximo valor al que un proceso sin los privilegios necesarios puede elevar su soft limit.
+
+Por ejemplo:
+
+```c
+.rlim_max = 80
+```
+
+El proceso podría elevar su soft limit de 65 a 80, pero no por encima de 80 sin los privilegios necesarios.
+
+**Diferencia importante:**
+
+- El soft limit es el límite aplicado normalmente.
+- El hard limit establece hasta dónde puede aumentarse el soft limit.
+
+Esto significa que el programa **no puede superar libremente el soft limit hasta llegar al hard limit**.
+
+Una vez que un proceso sin privilegios reduce su hard limit, tampoco puede volver a aumentarlo.
+
+En nuestra sandbox, normalmente nos interesa establecer ambos valores iguales para impedir que el programa amplíe los límites.
+
+---
+
+## 5. Ejemplo sencillo: limitar los archivos abiertos
+
+Supongamos que queremos limitar el número de descriptores abiertos a 64.
+
+```c
+#include <stdio.h>
+#include <sys/resource.h>
+
+int main(void)
+{
+    struct rlimit rl = {
+        .rlim_cur = 64,
+        .rlim_max = 64
+    };
+
+    if (setrlimit(RLIMIT_NOFILE, &rl) == -1) {
+        perror("Error en setrlimit");
+        return 1;
+    }
+
+    printf("Limite aplicado correctamente\n");
+
+    return 0;
+}
+```
+
+**Explicación:**
+
+1. Declaramos una estructura de tipo `struct rlimit`.
+2. Establecemos los valores soft y hard a 64.
+3. Llamamos a `setrlimit(RLIMIT_NOFILE, &rl)`.
+4. Comprobamos si se ha producido algún error.
+
+El proceso tendrá un límite de 64 descriptores de archivo abiertos simultáneamente.
+
+Esto no significa que pueda abrir 64 archivos nuevos: puede tener descriptores ya abiertos, como la entrada estándar, la salida estándar y el error estándar.
+
+---
+
+## 6. Implementación de los límites en nuestra sandbox
+
+Para organizar mejor el proyecto, podemos implementar una función `aplicar_limites()` que configure varios recursos.
+
+De esta manera, los compañeros encargados del lanzador únicamente tendrán que llamar a nuestra función.
+
+### Archivo `limits.h`
+
+```c
+#ifndef LIMITS_H
+#define LIMITS_H
+
+int aplicar_limites(void);
+
+#endif
+```
+
+Este archivo declara la función que podrá utilizar el resto del proyecto.
+
+### Archivo `limits.c`
+
+```c
+#include "limits.h"
+#include <stdio.h>
+#include <sys/resource.h>
+
+// Funcion auxiliar para establecer un limite
+static int fijar_limite(int recurso,
+                        rlim_t soft,
+                        rlim_t hard)
+{
+    struct rlimit rl = {
+        .rlim_cur = soft,
+        .rlim_max = hard
+    };
+
+    if (setrlimit(recurso, &rl) == -1) {
+        perror("Error en setrlimit");
+        return -1;
+    }
+
+    return 0;
+}
+
+// Aplica todos los limites de la sandbox
+int aplicar_limites(void)
+{
+    // CPU: 2 segundos soft, 3 hard
+    if (fijar_limite(RLIMIT_CPU, 2, 3) == -1)
+        return -1;
+
+    // Memoria virtual: 256 MiB
+    if (fijar_limite(RLIMIT_AS,
+                     256ULL * 1024 * 1024,
+                     256ULL * 1024 * 1024) == -1)
+        return -1;
+
+    // Maximo 64 descriptores abiertos
+    if (fijar_limite(RLIMIT_NOFILE, 64, 64) == -1)
+        return -1;
+
+    // Tamano maximo de archivo: 1 MiB
+    if (fijar_limite(RLIMIT_FSIZE,
+                     1024ULL * 1024,
+                     1024ULL * 1024) == -1)
+        return -1;
+
+    // Desactivar core dumps
+    if (fijar_limite(RLIMIT_CORE, 0, 0) == -1)
+        return -1;
+
+    return 0;
+}
+```
+
+### ¿Qué hace este código?
+
+Primero definimos una función auxiliar llamada `fijar_limite()`.
+
+Esta recibe tres parámetros:
+
+- `recurso`: el recurso que queremos limitar.
+- `soft`: el soft limit.
+- `hard`: el hard limit.
+
+La función crea una estructura `rlimit`, llama a `setrlimit()` y comprueba si ha habido algún error.
+
+Después, `aplicar_limites()` utiliza esa función para aplicar todos los límites de nuestra sandbox.
+
+Los valores utilizados son ejemplos iniciales y podrán modificarse según los requisitos del proyecto.
+
+### Límites que hemos configurado
+
+| Recurso | Soft | Hard |
+|---|---:|---:|
+| CPU | 2 segundos | 3 segundos |
+| Memoria virtual | 256 MiB | 256 MiB |
+| Descriptores abiertos | 64 | 64 |
+| Tamaño de fichero | 1 MiB | 1 MiB |
+| Core dump | 0 | 0 |
+
+En el caso de `RLIMIT_CPU`, al alcanzar el soft limit el proceso recibe normalmente `SIGXCPU`. Si continúa consumiendo CPU hasta alcanzar el hard limit, Linux envía `SIGKILL`.
+
+---
+
+## 7. ¿Cómo se integra con `fork()` y `execv()`?
+
+Nuestro módulo debe ejecutarse **en el proceso hijo y antes de `execv()`**.
+
+Por ejemplo, dentro del lanzador podríamos tener este fragmento:
+
+```c
+#include "limits.h"
+#include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/types.h>
+
+// Fragmento del lanzador
+pid_t pid = fork();
+
+if (pid == -1) {
+    perror("fork");
+    exit(EXIT_FAILURE);
+}
+
+if (pid == 0) {
+    // Estamos en el proceso hijo
+
+    // Aplicamos los limites
+    if (aplicar_limites() == -1) {
+        _exit(125);
+    }
+
+    // Ejecutamos el programa
+    char *args[] = {"./programa", NULL};
+
+    execv("./programa", args);
+
+    // Solo se ejecuta si execv falla
+    perror("execv");
+    _exit(127);
+}
+
+// El padre continua supervisando al hijo
+```
+
+Este ejemplo muestra únicamente la integración de nuestro módulo. En la versión completa, antes de `aplicar_limites()` se realizarían las operaciones de aislamiento y bajada de privilegios, y antes de `execv()` se instalaría `seccomp`.
+
+**¿Por qué funciona?**
+
+Cuando hacemos `fork()`, el hijo hereda los límites del padre.
+
+Después, con `setrlimit()`, el hijo establece límites más restrictivos.
+
+Finalmente, cuando se ejecuta `execv()`, las restricciones de recursos se mantienen en el nuevo programa.
+
+De esta manera, **el programa que queremos analizar se ejecuta con los límites ya establecidos**, mientras que el proceso padre conserva sus propios límites y puede continuar supervisándolo.
+
+Si alguna restricción no se puede aplicar, no debemos ejecutar el programa sin ella: el hijo debe informar del error y terminar.
+
+---
+
+## 8. ¿Cómo podemos comprobar que funciona?
+
+Una manera sencilla es ejecutar un programa que consuma CPU constantemente.
+
+Archivo `cpu_loop.c`:
+
+```c
+int main(void)
+{
+    volatile unsigned long long i = 0;
+
+    while (1) {
+        i++;
+    }
+
+    return 0;
+}
+```
+
+Compilamos:
+
+```bash
+gcc -Wall -Wextra cpu_loop.c -o cpu_loop
+```
+
+Si nuestro lanzador ejecuta este programa después de configurar `RLIMIT_CPU`, el sistema operativo terminará el proceso al agotarse su tiempo permitido de CPU, salvo que el programa gestione `SIGXCPU` y continúe hasta el hard limit.
+
+Podemos comprobar también los límites activos ejecutando, desde el proceso restringido:
+
+```bash
+cat /proc/self/limits
+```
+
+Este fichero muestra los límites que tiene establecidos el proceso que lo consulta.
+
+Para comprobar que la sandbox ha funcionado, el supervisor puede utilizar `waitpid()` y las macros `WIFSIGNALED()` y `WTERMSIG()` para detectar si el hijo ha terminado por una señal.
+
+---
+
+## 9. Analogía para entender todo el funcionamiento
+
+Imaginemos que **nuestra sandbox es una empresa que contrata a un trabajador desconocido**.
+
+No sabemos si va a trabajar correctamente o si podría provocar problemas, así que establecemos varias medidas de seguridad.
+
+| Función | Analogía |
+|---|---|
+| `fork()` | Creamos un nuevo trabajador que realizará una tarea. |
+| `chroot()` | Lo colocamos en una zona de trabajo delimitada. |
+| `setuid()` / `setgid()` | Le quitamos los permisos de administrador. |
+| `setrlimit()` | Limitamos los recursos que puede utilizar. |
+| `seccomp` | Establecemos qué operaciones puede realizar. |
+| `execv()` | Le damos el trabajo que debe ejecutar. |
+| `waitpid()` | El supervisor comprueba cómo ha terminado su trabajo. |
+
+### Analogía específica de soft y hard limit
+
+Imaginemos que la empresa permite utilizar ordenadores:
+
+- **Soft limit = 5 ordenadores:** es la cantidad que el trabajador tiene permitido utilizar actualmente.
+- **Hard limit = 8 ordenadores:** es el máximo al que podría ampliar su permiso por sí mismo.
+
+Mientras su soft limit sea 5, no puede utilizar 6 directamente. Primero tendría que solicitar un aumento del soft limit hasta un máximo de 8.
+
+Si configuramos:
+
+```c
+struct rlimit rl = {
+    .rlim_cur = 5,
+    .rlim_max = 5
+};
+```
+
+El trabajador tiene un máximo de 5 y no puede aumentarlo por su cuenta.
+
+**Esta es la idea de `setrlimit()` en nuestra sandbox:** establecer restricciones que el programa no pueda modificar libremente para evitar que consuma más recursos de los permitidos.
+
+---
+
+## 10. Resumen final
+
+`setrlimit()` es una parte de la sandbox que se encarga de limitar los recursos del proceso hijo.
+
+Nuestra implementación consiste en:
+
+1. Definir los recursos que queremos limitar.
+2. Configurar los valores soft y hard.
+3. Aplicar los límites mediante `setrlimit()`.
+4. Comprobar si se ha producido algún error.
+5. Ejecutar el programa con `execv()` una vez establecidas las restricciones.
+
+**La ventaja principal es que el propio sistema operativo aplica estos límites**, sin que tengamos que comprobar continuamente el consumo desde nuestro programa.
+
+Sin embargo, `setrlimit()` no ofrece un aislamiento completo. Por eso lo combinaremos con las otras partes del proyecto: bajada de privilegios, `seccomp`, supervisión del proceso y las medidas de aislamiento que finalmente implementemos.
 ---
 
 
