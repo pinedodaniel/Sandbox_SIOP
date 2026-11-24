@@ -13,7 +13,7 @@ static scmp_filter_ctx crear_filtro();
 /*  Configuració dels filtres. S'afegeix al filtre ctx un vector @permitidas[i]@ que inclou totes les funcions permitides, i
     un altre vector @vigiladas[i]@ on les funcions són controlades per ptrace.
     Pre: ctx no nul.
-         La syscall execve() ha d'estar inclosa dins de @permitidas@.
+         La syscall execve() ha d'estar inclosa dins de @vigiladas@.
     Post: S'han registrar a ctx totes les regles.
           Retorna 0 si totes les regles s'han afegit correctament; retorna < 0 en cas d'error. */
 static int añadir_filtros(scmp_filter_ctx ctx);
