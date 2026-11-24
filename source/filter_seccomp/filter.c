@@ -1,6 +1,6 @@
 #include "filter.h"
-#include <cstdio>
 #include <seccomp.h>
+#include <stdio.h>
 
 static scmp_filter_ctx crear_filtro()
 {
