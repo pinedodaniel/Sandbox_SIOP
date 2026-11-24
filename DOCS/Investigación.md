@@ -456,89 +456,223 @@ Sin embargo, `setrlimit()` no ofrece un aislamiento completo. Por eso lo combina
 ---
 
 
-## Seccomp:
-Se necesita este include:
-`#include <seccomp.h>`
+# Seccomp
 
-**Que és:**
-És un filtro que el kernel consulta antes de ejecutar cualquier syscall (llamadas al sistema como open, write, read, pause, kill, etc.).
+## ¿Qué es?
 
-**Como se implementa:**
-Aqui tenemos una función en la que se aplica un filtro para ver como  funciona.
+**Seccomp (Secure Computing Mode)** es un mecanismo de seguridad de Linux que permite restringir las llamadas al sistema (*syscalls*) que puede realizar un proceso.
 
-1. Iniciar:
-`scmp_filter_ctx ctx = seccomp_init(SCMP_ACT_KILL_PROCESS);`
-Crea un filtro y se guarda la direccion del filtro en **ctx**.
-**Parametros:**
-- `SCMP_ACT_KILL_PROCESS`: lista blanca (todo prohibido salvo lo que permitas).
-- `SCMP_ACT_ALLOW`: lista negra (todo permitido salvo lo que prohíbas).
+Las syscalls son operaciones mediante las cuales un programa solicita servicios al kernel, como `read`, `write`, `open`, `execve`, `kill`, etc.
 
-2. Añadir
-`seccomp_rule_add(ctx, SCMP_ACT_ALLOW, permitidas[i], 0)`
-Se añade al filtro **ctx** las reglas `permitidas[i]` en este caso és un conjunto de reglas que se definen en un vector.
+Mediante un filtro Seccomp podemos decidir qué llamadas están permitidas y qué ocurre cuando un proceso intenta ejecutar una llamada prohibida.
 
-| ACCION                  | QUE PASA                                                                             | CUANDO USARLA                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| `SCMP_ACT_ALLOW`        | La syscall se ejecuta con normalidad                                                 | Lista blanca: lo que el programa sí puede hacer                      |
-| `SCMP_ACT_KILL_PROCESS` | Mata **todo el proceso** (con todos sus hilos) con `SIGSYS`                          | Acción por defecto en modo estricto                                  |
-| `SCMP_ACT_KILL_THREAD`  | Mata **solo el hilo** que hizo la syscall                                            | Casi nunca; solo si hay hilos y quieres matar uno                    |
-| `SCMP_ACT_ERRNO(e)`     | La syscall **no se ejecuta** y devuelve `-1` con `errno = e`; el programa sigue vivo | Modo permisivo: que el programa se entere de que no puede, sin morir |
-| `SCMP_ACT_TRAP`         | Envía `SIGSYS` al proceso, que **puede capturarla** con un manejador                 | Depuración o emular syscalls                                         |
-| `SCMP_ACT_TRACE(x)`     | Avisa a un `ptrace` que esté vigilando; `x` es un valor que le llega al monitor      | El puente con vuestro módulo `ptrace`                                |
-| `SCMP_ACT_LOG`          | La deja pasar pero la **registra** en el log del kernel                              | Observar sin bloquear                                                |
-| `SCMP_ACT_NOTIFY`       | Pasa la decisión a un proceso en espacio de usuario (el supervisor)                  | Avanzado; requiere kernel reciente                                   |
-
-
-Devuelve  0 si va bien -1 si falla en algo?
-
-3. Cargar
-`seccomp_load(ctx)`
-Hasta llegar a este paso se construia el filtro. Este comando aplica el filtro y es irreversible.
-
-4. Limpiar
-`seccomp_release(ctx);`
-Vacia memoria del puntero **ctx**.
-El filtro sigue activo.
+Para utilizar la biblioteca `libseccomp` necesitamos:
 
 ```c
 #include <seccomp.h>
+```
+
+También debemos instalar `libseccomp-dev` y enlazar el programa con `-lseccomp` durante la compilación.
+
+## ¿Cómo se implementa?
+
+### 1. Inicializar el filtro
+
+```c
+scmp_filter_ctx ctx = seccomp_init(SCMP_ACT_KILL_PROCESS);
+```
+
+Crea un contexto de filtro Seccomp y devuelve su referencia en `ctx`.
+
+El parámetro indica la **acción por defecto** que se aplicará a las syscalls que no coincidan con ninguna regla específica.
+
+Existen dos enfoques habituales:
+
+- **Lista blanca:** `SCMP_ACT_KILL_PROCESS`. Todas las syscalls están prohibidas por defecto, excepto las que permitamos explícitamente.
+- **Lista negra:** `SCMP_ACT_ALLOW`. Todas las syscalls están permitidas por defecto, excepto las que bloqueemos explícitamente.
+
+Si `seccomp_init()` falla, devuelve `NULL`.
+
+### 2. Añadir reglas
+
+```c
+seccomp_rule_add(ctx, SCMP_ACT_ALLOW, permitidas[i], 0);
+```
+
+Añade una regla al filtro `ctx`.
+
+**Parámetros:**
+
+- `ctx`: contexto del filtro.
+- `SCMP_ACT_ALLOW`: acción que se aplicará cuando coincida la syscall.
+- `permitidas[i]`: identificador de la syscall.
+- `0`: número de condiciones adicionales sobre sus argumentos. En este caso, ninguna.
+
+**Valor de retorno:**
+
+- `0`: la regla se ha añadido correctamente.
+- Valor negativo: se ha producido un error, representado mediante un código `-errno`.
+
+#### Acciones disponibles
+
+| Acción | Qué ocurre | Cuándo utilizarla |
+|---|---|---|
+| `SCMP_ACT_ALLOW` | Permite ejecutar la syscall normalmente. | Permitir llamadas en una lista blanca. |
+| `SCMP_ACT_KILL_PROCESS` | Termina todo el proceso mediante `SIGSYS`. | Bloquear estrictamente las syscalls prohibidas. |
+| `SCMP_ACT_KILL_THREAD` | Termina el hilo que ejecutó la syscall. | Restricciones específicas en programas multihilo. |
+| `SCMP_ACT_ERRNO(e)` | Bloquea la syscall y devuelve un error `e`. El proceso puede continuar. | Gestionar llamadas prohibidas sin finalizar el programa. |
+| `SCMP_ACT_TRAP` | Genera `SIGSYS`, que puede capturarse mediante un manejador. | Depuración o tratamiento específico de syscalls. |
+| `SCMP_ACT_TRACE(x)` | Permite notificar la syscall a un proceso supervisor mediante `ptrace`. | Integración con un monitor basado en `ptrace`. |
+| `SCMP_ACT_LOG` | Permite la syscall y solicita registrar el evento, según la configuración del kernel. | Monitorización y diagnóstico. |
+| `SCMP_ACT_NOTIFY` | Permite enviar la solicitud a un supervisor en espacio de usuario para que tome una decisión. | Supervisión avanzada de syscalls. |
+
+### 3. Cargar el filtro
+
+```c
+seccomp_load(ctx);
+```
+
+Instala el filtro en el proceso actual.
+
+Hasta este momento solamente hemos construido el filtro. Después de ejecutar correctamente `seccomp_load()`, las restricciones empiezan a aplicarse.
+
+**El filtro no puede eliminarse una vez instalado.**
+
+Además, normalmente se conserva después de ejecutar `execve()` y se hereda por los procesos hijos.
+
+La función devuelve `0` si funciona correctamente y un código de error negativo si falla.
+
+Para instalar filtros sin privilegios especiales se utiliza `PR_SET_NO_NEW_PRIVS`, que impide que el proceso obtenga nuevos privilegios mediante `execve()`.
+
+### 4. Liberar el contexto
+
+```c
+seccomp_release(ctx);
+```
+
+Libera los recursos utilizados por la biblioteca para construir el filtro.
+
+**Importante:** liberar `ctx` no desactiva el filtro instalado en el kernel.
+
+Esta función no devuelve ningún valor.
+
+---
+
+## Implementación inicial
+
+Para comprobar que Seccomp funciona correctamente, primero implementaremos una **lista negra** que permite todas las syscalls salvo `getppid`.
+
+Cuando el programa intente ejecutar `getppid`, el filtro impedirá la llamada y devolverá el error `EPERM` (*Operation not permitted*).
+
+### Archivo `filtro_seccomp.c`
+
+```c
+#include "filtro_seccomp.h"
+
 #include <stdio.h>
+#include <errno.h>
+#include <string.h>
+#include <seccomp.h>
+#include <sys/prctl.h>
 
-int aplicar_seccomp(void) {
-    /* Por defecto: matar el proceso */
-    scmp_filter_ctx ctx = seccomp_init(SCMP_ACT_KILL_PROCESS);
-    if (ctx == NULL) { fprintf(stderr, "seccomp_init falló\n"); return -1; }
+int aplicar_seccomp(void)
+{
+    // Permitir todas las syscalls por defecto
+    scmp_filter_ctx ctx = seccomp_init(SCMP_ACT_ALLOW);
 
-    /* Syscalls permitidas (lista blanca) */
-    int permitidas[] = {
-        SCMP_SYS(read), SCMP_SYS(write), SCMP_SYS(exit), SCMP_SYS(exit_group),
-        SCMP_SYS(brk), SCMP_SYS(mmap), SCMP_SYS(munmap), SCMP_SYS(fstat),
-        SCMP_SYS(execve)   /* necesaria: el filtro ya está activo en el exec */
-    };
-
-    for (size_t i = 0; i < sizeof(permitidas) / sizeof(permitidas[0]); i++) {
-        if (seccomp_rule_add(ctx, SCMP_ACT_ALLOW, permitidas[i], 0) < 0) {
-            fprintf(stderr, "seccomp_rule_add falló\n");
-            seccomp_release(ctx);
-            return -1;
-        }
+    if (ctx == NULL) {
+        fprintf(stderr, "Error en seccomp_init\n");
+        return -1;
     }
 
-    /* Ejemplo: open falla con EPERM en vez de matar */
-    seccomp_rule_add(ctx, SCMP_ACT_ERRNO(EPERM), SCMP_SYS(open), 0);
+    // Prohibir getppid devolviendo EPERM
+    int ret = seccomp_rule_add(
+        ctx,
+        SCMP_ACT_ERRNO(EPERM),
+        SCMP_SYS(getppid),
+        0
+    );
 
-    if (seccomp_load(ctx) < 0) {      /* aquí se instala de verdad */
-        fprintf(stderr, "seccomp_load falló\n");
+    if (ret < 0) {
+        fprintf(stderr, "seccomp_rule_add: %s\n",
+                strerror(-ret));
         seccomp_release(ctx);
         return -1;
     }
-    seccomp_release(ctx);              /* libera memoria; el filtro sigue activo */
+
+    // Evitar que el proceso obtenga nuevos privilegios
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == -1) {
+        perror("prctl");
+        seccomp_release(ctx);
+        return -1;
+    }
+
+    // Instalar el filtro
+    ret = seccomp_load(ctx);
+
+    if (ret < 0) {
+        fprintf(stderr, "seccomp_load: %s\n",
+                strerror(-ret));
+        seccomp_release(ctx);
+        return -1;
+    }
+
+    // Liberar el contexto
+    seccomp_release(ctx);
+
     return 0;
 }
 ```
 
+### Archivo `filtro_seccomp.h`
 
----
+```c
+#ifndef FILTRO_SECCOMP_H
+#define FILTRO_SECCOMP_H
+
+int aplicar_seccomp(void);
+
+#endif
+```
+
+## Funcionamiento dentro de la sandbox
+
+La función `aplicar_seccomp()` debe ejecutarse en el **proceso hijo**, antes de ejecutar el programa que queremos supervisar.
+
+El orden de ejecución es:
+
+1. El proceso padre crea un hijo utilizando `fork()`.
+2. El hijo aplica el filtro mediante `aplicar_seccomp()`.
+3. El hijo ejecuta el programa mediante `execv()`.
+4. El programa se ejecuta con las restricciones de Seccomp activas.
+5. El proceso padre espera su finalización mediante `waitpid()`.
+
+## Pruebas
+
+La primera prueba consiste en ejecutar un programa que intenta utilizar la syscall `getppid`.
+
+El resultado esperado es:
+
+```text
+OK: getppid bloquejada amb EPERM
+El fill ha acabat amb codi 0
+```
+
+Esto demuestra que el kernel ha bloqueado la syscall y que el filtro sigue activo después de `execv()`.
+
+Posteriormente probaremos `SCMP_ACT_KILL_PROCESS`, que permite comprobar que una syscall prohibida puede finalizar el proceso mediante `SIGSYS`.
+
+## Consideraciones para la versión final
+
+La implementación anterior utiliza una lista negra únicamente para comprobar el funcionamiento de Seccomp.
+
+**Para la sandbox definitiva utilizaremos una política más restrictiva basada en una lista blanca**, permitiendo solamente las syscalls necesarias para ejecutar los programas que queramos admitir.
+
+Debemos tener en cuenta que los programas compilados con GCC pueden necesitar llamadas adicionales para cargar bibliotecas e inicializarse, como `openat`, `close`, `mprotect` o `arch_prctl`.
+
+Por eso, la lista de syscalls permitidas deberá adaptarse al entorno de ejecución. Una lista incompleta puede provocar que el programa termine antes de ejecutar su función `main()`.
+
+La política definitiva también deberá coordinarse con los módulos `setrlimit`, `chroot`, gestión de privilegios y supervisión de procesos.
 
 ## Chroot:
 
