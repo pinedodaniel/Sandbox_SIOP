@@ -29,7 +29,11 @@ DEMO_SRCS := $(SRC_DIR)/setrlimit/main.c $(SRC_DIR)/setrlimit/programa.c
 DEMO_OBJS := $(patsubst $(SRC_DIR)/%.c,$(BUILD_DIR)/%.o,$(DEMO_SRCS))
 DEMO_TARGETS := $(BUILD_DIR)/setrlimit-demo $(BUILD_DIR)/programa
 
-.PHONY: all demos clean run
+JOCS_DIR  := jocs_prova
+JOCS_SRCS := $(filter-out $(JOCS_DIR)/connexio.c, $(wildcard $(JOCS_DIR)/*.c))
+JOCS_BINS := $(JOCS_SRCS:.c=.static)
+
+.PHONY: all demos clean run jocs-static
 
 all: $(TARGET)
 
@@ -47,6 +51,11 @@ $(BUILD_DIR)/programa: $(BUILD_DIR)/setrlimit/programa.o
 	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
 
 demos: $(DEMO_TARGETS)
+
+$(JOCS_DIR)/%.static: $(JOCS_DIR)/%.c
+	$(CC) $(CFLAGS) -static $< -o $@
+
+jocs-static: $(JOCS_BINS)
 
 run: $(TARGET)
 	./$(TARGET) $(ARGS)

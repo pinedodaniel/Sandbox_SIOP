@@ -29,9 +29,9 @@ int main(int argc, char *argv[]) {
   /*
     char politica[] = argv[1];
     char conf[] = argv[2];
-  */
-  char *nprograma = argv[3];
 
+  char *nprograma = argv[3];
+ */
   int pid = fork();
 
   // errores pid
@@ -70,7 +70,7 @@ int main(int argc, char *argv[]) {
       exit(-1);
     }
     if (fork() == 0) {
-      execlp("cp", "cp", argv[3], "/tmp/jaula/jocs_prova/execucio",
+      execlp("cp", "cp", argv[3], "/tmp/jaula/jocs_prova/program",
              (char *)NULL);
       // No se ejecuta el exclp.
       return -1;
@@ -101,47 +101,114 @@ int main(int argc, char *argv[]) {
       _exit(1);
     }
 
-    execlp(nprograma, nprograma, (char *)NULL);
-    printf("ERROR: Fallo en el exclp");
-    return -1;
+    execlp("./jocs_prova/program", "./jocs_prova/program", (char *)NULL);
+    fprintf(stderr, "execlp: %s\n", strerror(errno));
+    _exit(127);
 
   } else {
     int status;
-    pid_t terminado = wait(&status);
+    pid_t terminado = waitpid(pid, &status, 0);
+    if (terminado < 0) {
+      perror("WAIT FALLO");
+      exit(1);
+    }
+
     ptrace(PTRACE_SETOPTIONS, pid, 0,
-           PTRACE_O_TRACESECCOMP | PTRACE_O_EXITKILL);
+           PTRACE_O_TRACESECCOMP | PTRACE_O_EXITKILL | PTRACE_O_TRACEFORK |
+               PTRACE_O_TRACECLONE | PTRACE_O_TRACEVFORK);
     ptrace(PTRACE_CONT, pid, NULL, NULL);
 
-    // OBLIGATORIO: SI EL PROCESO "MALICIOSO HIJO" SE EJECUTA CORRECTAMENTE QUE
-    // ACABE EN 0
     char nombre[20] = "benigno";
     int maquina = audit_detect_machine();
     unsigned int contador = 0;
-    while (waitpid(pid, &status, 0) != -1) {
-      if (WIFEXITED(status) || WIFSIGNALED(status)) {
-        kill(pid, SIGKILL);
-        printf("Programa %s i numero errors %d", nombre, contador);
-        exit(0);
+    int nprocs = 1;
+
+    while (nprocs > 0) {
+      pid_t wpid = waitpid(-1, &status, 0);
+      if (wpid == -1) {
+        if (errno == ECHILD)
+          break;
+        perror("waitpid");
+        break;
       }
 
-      if ((status >> 16) == PTRACE_EVENT_SECCOMP) {
-        contador += 1;
-        if (contador > 3 && contador < 5) {
-          strcpy(nombre, "sospechoso");
-        } else if (contador >= 5) {
-          kill(pid, SIGKILL);
-          printf("Programa Malicioso");
+      if (WIFEXITED(status) || WIFSIGNALED(status)) {
+        nprocs--;
+        if (nprocs <= 0) {
+          printf("Programa %s i numero errors %u\n", nombre, contador);
           exit(0);
         }
-        struct user_regs_struct regs;
-        ptrace(PTRACE_GETREGS, pid, NULL,
-               &regs); // guardo los registros en regs
-        imprimir_syscall(&regs, maquina);
+        continue;
       }
-      ptrace(PTRACE_CONT, pid, NULL, NULL);
+
+      if (!WIFSTOPPED(status)) {
+        ptrace(PTRACE_CONT, wpid, NULL, NULL);
+        continue;
+      }
+
+      unsigned int event = (unsigned int)status >> 16;
+      if (event == PTRACE_EVENT_FORK || event == PTRACE_EVENT_VFORK ||
+          event == PTRACE_EVENT_CLONE) {
+        unsigned long new_pid = 0;
+        if (ptrace(PTRACE_GETEVENTMSG, wpid, 0, &new_pid) == 0) {
+          nprocs++;
+          ptrace(PTRACE_CONT, (pid_t)new_pid, NULL, NULL);
+        }
+        ptrace(PTRACE_CONT, wpid, NULL, NULL);
+        continue;
+      }
+
+      if (event == PTRACE_EVENT_SECCOMP) {
+        struct user_regs_struct regs;
+        ptrace(PTRACE_GETREGS, wpid, NULL, &regs);
+        imprimir_syscall(&regs, maquina);
+
+        const char *sc = audit_syscall_to_name((int)regs.orig_rax, maquina);
+        int sospechosa = 0;
+        if (sc) {
+          const char *peligrosas[] = {
+              /* Proceso / ejecucion */
+              "execve",     "execveat",     "fork",        "vfork",
+              "clone",      "clone3",
+              /* Ficheros */
+              "open",       "openat",       "openat2",     "creat",
+              "unlink",     "unlinkat",     "rename",      "renameat",
+              "renameat2",
+              /* Red */
+              "socket",     "connect",      "bind",        "listen",
+              "accept",     "accept4",      "sendto",      "sendmsg",
+              "sendmmsg",   "recvfrom",     "recvmsg",     "recvmmsg",
+              /* Sistema / privilegios */
+              "ptrace",     "mount",        "umount2",     "pivot_root",
+              "setuid",     "setgid",       "setreuid",    "setregid",
+              "setresuid",  "setresgid",    "setgroups",   "capset",
+              "unshare",    "setns",        "init_module", "finit_module",
+              "delete_module", "kexec_load", "kexec_file_load", "reboot",
+              "chroot",     "kill",         "tkill",       "tgkill",
+          };
+          for (int i = 0; i < (int)(sizeof(peligrosas) / sizeof(*peligrosas)); i++) {
+            if (strcmp(sc, peligrosas[i]) == 0) {
+              sospechosa = 1;
+              break;
+            }
+          }
+        }
+
+        if (sospechosa) {
+          contador += 1;
+          if (contador > 3 && contador < 5) {
+            strcpy(nombre, "sospechoso");
+          } else if (contador >= 5) {
+            kill(wpid, SIGKILL);
+            printf("Programa Malicioso\n");
+            exit(0);
+          }
+        }
+      }
+
+      ptrace(PTRACE_CONT, wpid, NULL, NULL);
     }
-    if (terminado < 0) {
-      perror("WAIT FALLO: \n");
-    }
+
+    printf("Programa %s i numero errors %u\n", nombre, contador);
   }
 }
