@@ -16,6 +16,7 @@
 #include "limits_chroot/limits.h"
 #include "monitor_ptrace/monitor.h"
 #include "rules/rules.h"
+#include "setrlimit/limit_recursos.h"
 // EL PADRE ES EL PROCESO PRINCIPAL EL IF ES EL HIJO QUE SERA LANZADO CON UN
 // ARCHIVO MALICIOSO
 
@@ -39,6 +40,13 @@ int main(int argc, char *argv[]) {
 
   // hijo
   if (pid == 0) {
+    ptrace(PTRACE_TRACEME, 0, 0, 0);
+    raise(SIGSTOP);
+
+    if (aplicar_limites() == -1) {
+      fprintf(stderr, "ERROR: No s'ha pogut aplicar els limits\n");
+      _exit(125);
+    }
 
     // lanzador y bajada de permisos
     int jaula = crood();
@@ -66,21 +74,24 @@ int main(int argc, char *argv[]) {
     int status;
     int entrada;
     pid_t terminado = wait(&status);
+    ptrace(PTRACE_CONT, pid, NULL, NULL);
+
     // OBLIGATORIO: SI EL PROCESO "MALICIOSO HIJO" SE EJECUTA CORRECTAMENTE QUE
     // ACABE EN 0
     int maquina = audit_detect_machine();
     while (waitpid(pid, &status, 0) != -1) {
-      if (WIFEXITED(status)) {
-        break;
-      }
-      if (WIFSTOPPED(status)) {
-        if (entrada) {
+      if ((status >> 16) == PTRACE_EVENT_SECCOMP) {
+        if (WIFEXITED(status)) {
+          break;
+        }
+        if (WIFSTOPPED(status)) {
           struct user_regs_struct regs;
           ptrace(PTRACE_GETREGS, pid, NULL,
                  &regs); // guardo los registros en regs
           imprimir_syscall(&regs, maquina);
         }
       }
+      ptrace(PTRACE_CONT, pid, NULL, NULL);
     }
     if (terminado < 0) {
       perror("WAIT FALLO: \n");
