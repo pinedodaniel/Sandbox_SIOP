@@ -9,8 +9,8 @@ static int cdir();
 
 static int groups();
 
-static int gid();
+static int gid(int gid);
 
-static int uid();
+static int uid(int uid);
 
 #endif
