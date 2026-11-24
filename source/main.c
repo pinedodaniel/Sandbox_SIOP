@@ -49,6 +49,27 @@ int main(int argc, char *argv[]) {
       _exit(125);
     }
 
+    // Crear el filtre Seccomp
+    scmp_filter_ctx ctx = crear_filtro();
+
+    if (ctx == NULL) {
+      fprintf(stderr, "ERROR: crear_filtro fallo\n");
+      _exit(1);
+    }
+
+    // Afegir les regles
+    if (añadir_filtros(ctx) < 0) {
+      fprintf(stderr, "ERROR: añadir_filtros fallo\n");
+      seccomp_release(ctx);
+      _exit(1);
+    }
+
+    // Carregar el filtre
+    if (cargar_filtro(ctx) < 0) {
+      fprintf(stderr, "ERROR: cargar_filtro fallo\n");
+      _exit(1);
+    }
+
     // lanzador y bajada de permisos
     int jaula = crood();
     if (jaula == 1) {
