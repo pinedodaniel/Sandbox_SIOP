@@ -1,4 +1,8 @@
 #include "limits.h"
+#include <grp.h>
+#include <stdio.h>
+#include <sys/types.h>
+#include <unistd.h>
 
 static int crood() {
   const char *nueva_raiz = "/tmp/jaula";
@@ -11,9 +15,21 @@ static int crood() {
   return 0;
 }
 
-static void cdir();
+static int cdir() {
+  if (chdir("/") != 0) {
+    perror("Error en chdir");
+    return 1;
+  }
+  return 0;
+}
 
-static void groups();
+static int groups() {
+  if (setgroups(0, NULL) != 0) {
+    perror("Error al limpiar grupos suplementarios");
+    return 1;
+  }
+  return 0;
+}
 
 static void gid();
 

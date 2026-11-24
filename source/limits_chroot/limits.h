@@ -5,11 +5,11 @@
 
 static int crood();
 
-static void cdir();
+static int cdir();
 
-static void groups();
+static int groups();
 
-static void gid();
+static int gid();
 
 static int uid();
 
