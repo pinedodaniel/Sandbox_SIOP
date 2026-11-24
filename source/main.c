@@ -65,11 +65,17 @@ int main(int argc, char *argv[]) {
       _exit(1);
     }
 
-    // Carregar el filtre
-    if (cargar_filtro(ctx) < 0) {
-      fprintf(stderr, "ERROR: cargar_filtro fallo\n");
-      _exit(1);
+    int creat = crea();
+    if (creat == 1) {
+      exit(-1);
     }
+    if (fork() == 0) {
+      execlp("cp", "cp", argv[3], "/tmp/jaula/execucio", (char *)NULL);
+      // No se ejecuta el exclp.
+      return -1;
+    }
+
+    sleep(1);
 
     // lanzador y bajada de permisos
     int jaula = crood();
@@ -87,6 +93,11 @@ int main(int argc, char *argv[]) {
     int uid1 = uid(65534);
     if (gid1 == 1 || uid1 == 1) {
       exit(-1);
+    }
+    // Carregar el filtre
+    if (cargar_filtro(ctx) < 0) {
+      fprintf(stderr, "ERROR: cargar_filtro fallo\n");
+      _exit(1);
     }
 
     execlp(nprograma, nprograma, (char *)NULL);
@@ -108,7 +119,7 @@ int main(int argc, char *argv[]) {
     while (waitpid(pid, &status, 0) != -1) {
       if (WIFEXITED(status) || WIFSIGNALED(status)) {
         kill(pid, SIGKILL);
-        printf("Programa %s", nombre);
+        printf("Programa %s i numero errors %d", nombre, contador);
         exit(0);
       }
 

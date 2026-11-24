@@ -6,12 +6,17 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-int crood() {
-  const char *nueva_raiz = "/tmp/jaula";
+int crea() {
   if (mkdir("/tmp/jaula", 0755) == -1 && errno != EEXIST) {
     perror("mkdir");
     return 1;
   }
+  return 0;
+}
+
+int crood() {
+  const char *nueva_raiz = "/tmp/jaula";
+
   if (chroot(nueva_raiz) != 0) {
     perror("Error en chroot (¿ejecutaste con sudo?)");
     return 1;

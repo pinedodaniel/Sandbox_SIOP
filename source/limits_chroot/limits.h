@@ -3,6 +3,8 @@
 
 #include <unistd.h>
 
+int crea();
+
 /* Basicamente crea la jaula*/
 /* Pre: Cert */
 /* Post: Crea el directorio /tmp/jaula y hace chroot(/tmp/jaula) */
