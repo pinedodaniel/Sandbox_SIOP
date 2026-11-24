@@ -3,9 +3,13 @@
 ### NOTA: 
 En C no son .cpp y .hpp los archivos de especificacion y implementacion son: .c y .h
 es necessario instalar esta libreria:
+
 sudo dnf install libseccomp-devel     # Fedora
+
 sudo apt install libseccomp-devel     # Debian/Ubuntu
+
 sudo dnf install audit-libs-devel     # Fedora
+
 sudo apt install libaudit-dev         # Debian/Ubuntu
 
 ## Qué es
