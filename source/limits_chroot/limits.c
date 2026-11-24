@@ -11,6 +11,10 @@ int crea() {
     perror("mkdir");
     return 1;
   }
+  if (mkdir("/tmp/jaula/jocs_prova", 0755) == -1 && errno != EEXIST) {
+    perror("mkdir");
+    return 1;
+  }
   return 0;
 }
 

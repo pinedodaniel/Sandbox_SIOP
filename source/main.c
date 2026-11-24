@@ -70,12 +70,13 @@ int main(int argc, char *argv[]) {
       exit(-1);
     }
     if (fork() == 0) {
-      execlp("cp", "cp", argv[3], "/tmp/jaula/execucio", (char *)NULL);
+      execlp("cp", "cp", argv[3], "/tmp/jaula/jocs_prova/execucio",
+             (char *)NULL);
       // No se ejecuta el exclp.
       return -1;
     }
 
-    sleep(1);
+    sleep(3);
 
     // lanzador y bajada de permisos
     int jaula = crood();
