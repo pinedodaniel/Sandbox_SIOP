@@ -70,6 +70,22 @@ int main(int argc, char *argv[]){
         //      ptrace(PTRACE_SYSCALL, pid_hijo, NULL, 0);
         //      waitpid(pid_hijo, &status, 0);
         //  }
+        int maquina= audit_detect_machine();
+        while (waitpid(pid, &status, 0) != -1) {
+            if (WIFEEXITED(status)){
+                break;
+            }
+            if (WIFSTOPPED(status)){
+                if (entrada){
+                    struct user_regs_struct regs;
+                    ptrace(PTRACE_GETREGS, pid, NULL, &regs);//guardo los registros en regs
+                    imprimir_syscall(regs, maquina);
+                }
+
+            }
+        }
+
+        //llamar funcion con este maquina() y los registros
 
 
 
