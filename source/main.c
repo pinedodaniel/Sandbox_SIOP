@@ -5,6 +5,7 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/ptrace.h>
 #include <sys/types.h>
 #include <sys/user.h>
@@ -72,24 +73,36 @@ int main(int argc, char *argv[]) {
 
   } else {
     int status;
-    int entrada;
     pid_t terminado = wait(&status);
+    ptrace(PTRACE_SETOPTIONS, pid, 0,
+           PTRACE_O_TRACESECCOMP | PTRACE_O_EXITKILL);
     ptrace(PTRACE_CONT, pid, NULL, NULL);
 
     // OBLIGATORIO: SI EL PROCESO "MALICIOSO HIJO" SE EJECUTA CORRECTAMENTE QUE
     // ACABE EN 0
+    char nombre[20] = "benigno";
     int maquina = audit_detect_machine();
+    unsigned int contador = 0;
     while (waitpid(pid, &status, 0) != -1) {
+      if (WIFEXITED(status) || WIFSIGNALED(status)) {
+        kill(pid, SIGKILL);
+        printf("Programa %s", nombre);
+        exit(0);
+      }
+
       if ((status >> 16) == PTRACE_EVENT_SECCOMP) {
-        if (WIFEXITED(status)) {
-          break;
+        contador += 1;
+        if (contador > 3 && contador < 5) {
+          strcpy(nombre, "sospechoso");
+        } else if (contador >= 5) {
+          kill(pid, SIGKILL);
+          printf("Programa Malicioso");
+          exit(0);
         }
-        if (WIFSTOPPED(status)) {
-          struct user_regs_struct regs;
-          ptrace(PTRACE_GETREGS, pid, NULL,
-                 &regs); // guardo los registros en regs
-          imprimir_syscall(&regs, maquina);
-        }
+        struct user_regs_struct regs;
+        ptrace(PTRACE_GETREGS, pid, NULL,
+               &regs); // guardo los registros en regs
+        imprimir_syscall(&regs, maquina);
       }
       ptrace(PTRACE_CONT, pid, NULL, NULL);
     }
