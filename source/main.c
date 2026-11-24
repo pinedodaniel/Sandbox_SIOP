@@ -90,6 +90,8 @@ int main(int argc, char *argv[]) {
     }
 
     execlp(nprograma, nprograma, (char *)NULL);
+    printf("ERROR: Fallo en el exclp");
+    return -1;
 
   } else {
     int status;
