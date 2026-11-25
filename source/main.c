@@ -27,47 +27,50 @@ int main(int argc, char *argv[]) {
     exit(-1);
   }
   /*
-   * version con fscanf tambien se puede hacer con read pero es mas dificil aunque tiene mas a ver con el temario
+   * version con fscanf tambien se puede hacer con read pero es mas dificil
+   aunque tiene mas a ver con el temario
    * Para esta version habria que eliminarlo de abajo
-   * 
-    char peligrosas[100][64]; //tabla de 100 filas i cada una con espacio para 63 caracteres.
-    int n; //numero de syscalls
-    FILE *f fopen(argv[2], "r"); //abrimos el fichero de configuracion i f es el puntero de lectura que va avanzando
-    fscanf(f, "%d", &n); // guardamos el numero de syscalls en N
+   *
+    char peligrosas[100][64]; //tabla de 100 filas i cada una con espacio para
+   63 caracteres. int n; //numero de syscalls FILE *f fopen(argv[2], "r");
+   //abrimos el fichero de configuracion i f es el puntero de lectura que va
+   avanzando fscanf(f, "%d", &n); // guardamos el numero de syscalls en N
     for(int i = 0; i < n; i++){
-		fscanf(f, "%63s", peligrosas[i]); vamos guardando cada linea en peligrosas
+                fscanf(f, "%63s", peligrosas[i]); vamos guardando cada linea en
+   peligrosas
     }
     fclose(f);
  */
- //--------------------------
- 
- /* 
-  * Esta version parece mas compleja pero se lee todo el texto del .conf en el buf i despues se va extrayendo linea por linea i se pone peligrosas.
-  * igualmente hay que eliminar el peligrosas de a bajo.
-  * 
-  * char buf[4096];
-	char peligrosas[100][64];
-	
-	int fd = open(argv[2], O_RDONLY);
-	int len = read(fd, buf, sizeof(buf-1));
-	close(fd);
-	buf[len] = '\0';
-	int n = atoi(buf);
-	int pos = 0;
-	while(buf[pos] != '\n') pos++;
-	pos++;
-	
-	for(int i = 0; i < n && buf[pos] != '\0'){
-		int j = 0;
-		while(buf[pos] != '\n' && buf[pos] != '\0'){
-			peligrosas[i][j] = buf[pos];
-			j++;
-			pos++;
-		}
-		peligrosas[i][j] = '\0';
-		pos++;
-	} 
+  //--------------------------
+
+  /*
+   * Esta version parece mas compleja pero se lee todo el texto del .conf en el
+   * buf i despues se va extrayendo linea por linea i se pone peligrosas.
+   * igualmente hay que eliminar el peligrosas de a bajo.
    */
+  char buf[4096];
+  char peligrosas[100][64] = {0};
+
+  int fd = open(argv[2], O_RDONLY);
+  int len = read(fd, buf, sizeof(buf) - 1);
+  close(fd);
+  buf[len] = '\0';
+  int n = atoi(buf);
+  int pos = 0;
+  while (buf[pos] != '\n')
+    pos++;
+  pos++;
+
+  for (int i = 0; i < n && buf[pos] != '\0'; i++) {
+    int j = 0;
+    while (buf[pos] != '\n' && buf[pos] != '\0') {
+      peligrosas[i][j] = buf[pos];
+      j++;
+      pos++;
+    }
+    peligrosas[i][j] = '\0';
+    pos++;
+  }
   int pid = fork();
 
   // errores pid
@@ -200,40 +203,11 @@ int main(int argc, char *argv[]) {
         struct user_regs_struct regs;
         ptrace(PTRACE_GETREGS, wpid, NULL, &regs);
         imprimir_syscall(&regs, maquina);
-		contador +=1;
+        contador += 1;
         const char *sc = audit_syscall_to_name((int)regs.orig_rax, maquina);
         int sospechosa = 0;
         if (sc) {
-		// Eliminar esto si usamos archivos de configuracion.
-          const char *peligrosas[] = {
-              "execve",       "execveat",
-              "fork",         "vfork",
-              "clone",        "clone3",
-              "open",         "openat",
-              "openat2",      "creat",
-              "unlink",       "unlinkat",
-              "rename",       "renameat",
-              "renameat2",    "socket",
-              "connect",      "bind",
-              "listen",       "accept",
-              "accept4",      "sendto",
-              "sendmsg",      "sendmmsg",
-              "recvfrom",     "recvmsg",
-              "recvmmsg",     "ptrace",
-              "mount",        "umount2",
-              "pivot_root",   "setuid",
-              "setgid",       "setreuid",
-              "setregid",     "setresuid",
-              "setresgid",    "setgroups",
-              "capset",       "unshare",
-              "setns",        "init_module",
-              "finit_module", "delete_module",
-              "kexec_load",   "kexec_file_load",
-              "reboot",       "chroot",
-              "kill",         "tkill",
-              "tgkill",
-          };
-          for (int i = 0; i < 51; i++) {
+          for (int i = 0; i < n; i++) {
             if (strcmp(sc, peligrosas[i]) == 0) {
               sospechosa = 1;
               break;
@@ -245,11 +219,11 @@ int main(int argc, char *argv[]) {
           contador += 1;
         }
         if (contador > 3 && contador < 5) {
-			strcpy(nombre, "sospechoso");
+          strcpy(nombre, "sospechoso");
         } else if (contador >= 5) {
-            kill(wpid, SIGKILL);
-            printf("Programa Malicioso\n");
-            exit(0);
+          kill(wpid, SIGKILL);
+          printf("Programa Malicioso\n");
+          exit(0);
         }
       }
 
