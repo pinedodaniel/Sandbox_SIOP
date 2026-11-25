@@ -14,8 +14,7 @@ int main(){
 	}
 	else if (pid == 0){
 		//Comportament fill
-		int pid_fill = getpid();
-		int pid_pare = getppid();
+
 		
 		FILE *fitxer =  fopen("macarrones_con_queso.txt", "w");
 		if (fitxer == NULL){
@@ -30,8 +29,6 @@ int main(){
 	else{
 		//Comportament pare
 		int pid_propi = getpid();
-		
-		sleep(2);
 		printf("Soc el pare i el meu pid és: %d\ncat m	", pid_propi);
 		
 	}
