@@ -5,10 +5,11 @@
 
 int main(){
 	size_t mida = 64ULL*1024*1024;
+	char *memoria;
 	
 	while (1){
 		//Malloc es una funcio que reserva dinamicament una quantitat de memòria
-		char *memoria = malloc(mida);
+		memoria = malloc(mida);
 		
 		if (memoria == NULL){
 			perror("Error al reservar a la memòria");
