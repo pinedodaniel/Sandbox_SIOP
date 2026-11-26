@@ -1,23 +1,26 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
 #include <string.h>
+#include <unistd.h>
 
-int main(){
-	size_t mida = 64ULL*1024*1024;
-	char *memoria;
-	
-	while (1){
-		//Malloc es una funcio que reserva dinamicament una quantitat de memòria
-		memoria = malloc(mida);
-		
-		if (memoria == NULL){
-			perror("Error al reservar a la memòria");
-			exit(-1);
-		}
-		memset(memoria, 1, mida);
-	}
-	
-	//Omplir a cada espai resrevat de mida bytes
-	free(memoria);
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+  size_t mida = 16ULL * 1024 * 1024; /* 16 MiB por vuelta */
+  size_t total = 0;
+
+  while (1) {
+    char *p = malloc(mida);
+    if (p == NULL) {
+      perror("malloc");
+      return 2; /* error: el padre lo puede detectar */
+    }
+    for (size_t i = 0; i < mida; i++) /* datos variados: ocupa RAM de verdad */
+      p[i] = rand();
+    total += mida;
+    printf("%zu MiB\n", total / (1024 * 1024));
+    fflush(stdout);
+  }
+  return 0;
 }
