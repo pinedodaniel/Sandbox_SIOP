@@ -26,28 +26,7 @@ int main(int argc, char *argv[]) {
     printf("ERROR: Numero de parametros incorrecto\n");
     exit(-1);
   }
-  /*
-   * version con fscanf tambien se puede hacer con read pero es mas dificil
-   aunque tiene mas a ver con el temario
-   * Para esta version habria que eliminarlo de abajo
-   *
-    char peligrosas[100][64]; //tabla de 100 filas i cada una con espacio para
-   63 caracteres. int n; //numero de syscalls FILE *f fopen(argv[2], "r");
-   //abrimos el fichero de configuracion i f es el puntero de lectura que va
-   avanzando fscanf(f, "%d", &n); // guardamos el numero de syscalls en N
-    for(int i = 0; i < n; i++){
-                fscanf(f, "%63s", peligrosas[i]); vamos guardando cada linea en
-   peligrosas
-    }
-    fclose(f);
- */
-  //--------------------------
 
-  /*
-   * Esta version parece mas compleja pero se lee todo el texto del .conf en el
-   * buf i despues se va extrayendo linea por linea i se pone peligrosas.
-   * igualmente hay que eliminar el peligrosas de a bajo.
-   */
   char buf[4096];
   char peligrosas[100][64] = {0};
 
@@ -71,6 +50,7 @@ int main(int argc, char *argv[]) {
     peligrosas[i][j] = '\0';
     pos++;
   }
+
   int pid = fork();
 
   // errores pid
@@ -206,6 +186,7 @@ int main(int argc, char *argv[]) {
         contador += 1;
         const char *sc = audit_syscall_to_name((int)regs.orig_rax, maquina);
         int sospechosa = 0;
+        // nuevo.
         if (sc) {
           for (int i = 0; i < n; i++) {
             if (strcmp(sc, peligrosas[i]) == 0) {
