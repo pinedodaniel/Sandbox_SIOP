@@ -29,7 +29,8 @@ int aplicar_limites(void) {
     return -1;
 
   // Tamano maximo de archivo: 1 MiB
-  if (fijar_limite(RLIMIT_FSIZE, 1024ULL * 1024, 1024ULL * 1024) == -1)
+  if (fijar_limite(RLIMIT_FSIZE, 1024ULL * 1024 * 1024,
+                   1024ULL * 1024 * 1024) == -1)
     return -1;
 
   // Desactivar core dumps
