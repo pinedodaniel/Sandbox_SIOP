@@ -17,7 +17,7 @@ int fijar_limite(int recurso, rlim_t soft, rlim_t hard) {
 // Aplica todos los limites de la sandbox
 int aplicar_limites(void) {
   // CPU: 2 segundos soft, 3 hard
-  if (fijar_limite(RLIMIT_CPU, 2, 2) == -1)
+  if (fijar_limite(RLIMIT_CPU, 2, 3) == -1)
     return -1;
 
   // Memoria virtual: 256 MiB

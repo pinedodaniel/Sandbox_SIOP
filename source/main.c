@@ -27,30 +27,13 @@ int main(int argc, char *argv[]) {
     exit(-1);
   }
 
+  // Leer archivo de configuracion.
   char buf[4096];
   char peligrosas[100][64] = {0};
+  int n;
+  llegir_regles(buf, peligrosas, argv[2], &n);
 
-  int fd = open(argv[2], O_RDONLY);
-  int len = read(fd, buf, sizeof(buf) - 1);
-  close(fd);
-  buf[len] = '\0';
-  int n = atoi(buf);
-  int pos = 0;
-  while (buf[pos] != '\n')
-    pos++;
-  pos++;
-
-  for (int i = 0; i < n && buf[pos] != '\0'; i++) {
-    int j = 0;
-    while (buf[pos] != '\n' && buf[pos] != '\0') {
-      peligrosas[i][j] = buf[pos];
-      j++;
-      pos++;
-    }
-    peligrosas[i][j] = '\0';
-    pos++;
-  }
-
+  // Crear hijo
   int pid = fork();
 
   // errores pid
@@ -59,8 +42,10 @@ int main(int argc, char *argv[]) {
     exit(-1);
   }
 
-  // hijo
+  // hijo i todo lo que hace el.
   if (pid == 0) {
+    // Abrir para que se pueda vigilar el hijo i esperar a que el padre se
+    // configure.
     ptrace(PTRACE_TRACEME, 0, 0, 0);
     raise(SIGSTOP);
 
@@ -84,10 +69,14 @@ int main(int argc, char *argv[]) {
       _exit(1);
     }
 
+    // Crear el directorio /tmp/jaula
     int creat = crea();
     if (creat == 1) {
       exit(-1);
     }
+
+    // Crear un subhijo que copia el programa en la ruta
+    // /tmp/jaula/jocs_prova/program
     if (fork() == 0) {
       execlp("cp", "cp", argv[3], "/tmp/jaula/jocs_prova/program",
              (char *)NULL);
@@ -95,7 +84,7 @@ int main(int argc, char *argv[]) {
       return -1;
     }
 
-    sleep(3);
+    sleep(1);
 
     // lanzador y bajada de permisos
     int jaula = crood();
@@ -120,6 +109,7 @@ int main(int argc, char *argv[]) {
       _exit(1);
     }
 
+    // Ejecutar el programa malicioso ya encerrado.
     execlp("./jocs_prova/program", "./jocs_prova/program", (char *)NULL);
     fprintf(stderr, "execlp: %s\n", strerror(errno));
     _exit(127);
@@ -166,7 +156,25 @@ int main(int argc, char *argv[]) {
         continue;
       }
 
+      // Handler de setrlimit avisa si salta alguno de los limites.
+      int sig = WSTOPSIG(status);
       unsigned int event = (unsigned int)status >> 16;
+
+      if (event == 0) { // parada por señal normal, no es un evento de ptrace
+        if (sig == SIGXCPU) {
+          printf("Sospechoso: ha superado el limite de CPU de la jaula\n");
+          kill(wpid, SIGKILL);
+          exit(0);
+        }
+        if (sig == SIGXFSZ) {
+          printf("Sospechoso: ha superado el limite de tamaño de fichero de la "
+                 "jaula\n");
+          kill(wpid, SIGKILL);
+          exit(0);
+        }
+      }
+
+      event = (unsigned int)status >> 16;
       if (event == PTRACE_EVENT_FORK || event == PTRACE_EVENT_VFORK ||
           event == PTRACE_EVENT_CLONE) {
         unsigned long new_pid = 0;
