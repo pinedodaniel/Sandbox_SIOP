@@ -32,3 +32,25 @@ void llegir_regles(char buf[4096], char peligrosas[100][64], const char *fitxer,
     pos++;
   }
 }
+
+void event_handler(unsigned int *event, int *sig, pid_t *wpid) {
+  if (*event == 0) { // parada por señal normal, no es un evento de ptrace
+    if (*sig == SIGXCPU) {
+      printf("Sospechoso: ha superado el limite de CPU de la jaula\n");
+      kill(*wpid, SIGKILL);
+      exit(0);
+    }
+    if (*sig == SIGXFSZ) {
+      printf("Sospechoso: ha superado el limite de tamaño de fichero de la "
+             "jaula\n");
+      kill(*wpid, SIGKILL);
+      exit(0);
+    }
+    if (*sig == SIGKILL) {
+      printf("Sospechoso: El programa ha terminado de manera repentina, "
+             "posiblemente ha superado un limite.\n");
+      kill(*wpid, SIGKILL);
+      exit(0);
+    }
+  }
+}

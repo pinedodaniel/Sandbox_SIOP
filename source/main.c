@@ -160,19 +160,7 @@ int main(int argc, char *argv[]) {
       int sig = WSTOPSIG(status);
       unsigned int event = (unsigned int)status >> 16;
 
-      if (event == 0) { // parada por señal normal, no es un evento de ptrace
-        if (sig == SIGXCPU) {
-          printf("Sospechoso: ha superado el limite de CPU de la jaula\n");
-          kill(wpid, SIGKILL);
-          exit(0);
-        }
-        if (sig == SIGXFSZ) {
-          printf("Sospechoso: ha superado el limite de tamaño de fichero de la "
-                 "jaula\n");
-          kill(wpid, SIGKILL);
-          exit(0);
-        }
-      }
+      event_handler(&event, &sig, &wpid);
 
       event = (unsigned int)status >> 16;
       if (event == PTRACE_EVENT_FORK || event == PTRACE_EVENT_VFORK ||
