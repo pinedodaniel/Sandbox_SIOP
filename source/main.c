@@ -36,7 +36,7 @@ int main(int argc, char *argv[]) {
   // Crear hijo
   int pid = fork();
 
-  // errores pid
+  // errores fork
   if (pid < 0) {
     printf("ERROR: fallo al crear el hijo\n");
     exit(-1);
@@ -47,7 +47,7 @@ int main(int argc, char *argv[]) {
     // Abrir para que se pueda vigilar el hijo i esperar a que el padre se
     // configure.
     ptrace(PTRACE_TRACEME, 0, 0, 0);
-    raise(SIGSTOP);
+    raise(SIGSTOP); // == kill(SIGSTOP)
 
     if (aplicar_limites() == -1) {
       fprintf(stderr, "ERROR: No s'ha pogut aplicar els limits\n");
@@ -98,11 +98,12 @@ int main(int argc, char *argv[]) {
       exit(-1);
     }
 
-    int gid1 = gid(65534);
-    int uid1 = uid(65534);
+    int gid1 = gid(65534); // nogroup
+    int uid1 = uid(65534); // nobody
     if (gid1 == 1 || uid1 == 1) {
       exit(-1);
     }
+
     // Carregar el filtre
     if (cargar_filtro(ctx) < 0) {
       fprintf(stderr, "ERROR: cargar_filtro fallo\n");
@@ -160,6 +161,8 @@ int main(int argc, char *argv[]) {
       int sig = WSTOPSIG(status);
       unsigned int event = (unsigned int)status >> 16;
 
+      // handlers de setrlimit envia el mensaje necessario a cada fallo de
+      // setrlimit.
       event_handler(&event, &sig, &wpid);
 
       event = (unsigned int)status >> 16;
@@ -195,9 +198,9 @@ int main(int argc, char *argv[]) {
         if (sospechosa) {
           contador += 1;
         }
-        if (contador > 3 && contador < 5) {
+        if (contador >= 3 && contador < 8) {
           strcpy(nombre, "sospechoso");
-        } else if (contador >= 5) {
+        } else if (contador >= 8) {
           kill(wpid, SIGKILL);
           printf("Programa Malicioso\n");
           exit(0);
