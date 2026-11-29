@@ -29,7 +29,7 @@ int main() {
             "\n"
             "int main() {\n"
             "\n"
-            "    int fd = openat(AT_FDCWD, \"receta_mortal.txt\",\n"
+            "    int fd = openat(AT_FDCWD, \"programa_maligno.txt\",\n"
             "                    O_WRONLY | O_CREAT | O_TRUNC, 0644);\n"
             "\n"
             "    if (fd == -1) {\n"
