@@ -17,7 +17,7 @@ sudo apt install libaudit-dev         # Debian/Ubuntu
 Un programa en C que ejecuta otro programa no confiable de forma controlada, lo restringe y registra lo que intenta hacer.
 
 ```
-./sandbox --policy estricta.conf ./programa_sospechoso
+./sandbox --policy estricta.conf ./programa_sospechoso.static
 ```
 
 ## Qué hace
