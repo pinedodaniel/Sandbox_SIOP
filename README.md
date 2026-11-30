@@ -3,6 +3,12 @@
 
 # Proyecto SO: sandbox con análisis de comportamiento
 
+![Estado: en desarrollo](https://img.shields.io/badge/estado-en%20desarrollo-yellow)
+![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-green)
+![Lenguaje: C](https://img.shields.io/badge/lenguaje-C-blue)
+![Plataforma: Linux](https://img.shields.io/badge/plataforma-Linux-lightgrey)
+
+
 Librerias necessarias:
 
 sudo dnf install libseccomp-devel     # Fedora
