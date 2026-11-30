@@ -58,4 +58,7 @@ make jocs-static
 - La mayoria de juegos de prueva son inofensivos aunque pueden saturar un poco los recursos del sistema.
 - Hay ciertos juegos como fork_bomb que pueden llegar a provocar un apagado del ordenador
 
-
+## TO-DO
+- Usar PeekData en ptrace para ver los parametros como texto.
+- Añadir un set de rules mejorado para detectar reads de archivos personales y augmentar el contador aun mas.
+- Accepto sugerencias
