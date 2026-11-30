@@ -6,6 +6,8 @@
 
 # Carpeta
 build/
+jocs_prova/*
+!jocs_prova/*.c
 
 # Object files
 *.o
