@@ -4,11 +4,17 @@
 .obsidian/workspace.json
 .obsidian/workspace-mobile.json
 
+# Carpeta
+build/
+
 # Object files
 *.o
 *.ko
 *.obj
 *.elf
+*.a
+*.out
+*.static
 
 # Linker output
 *.ilk
