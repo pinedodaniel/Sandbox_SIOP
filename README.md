@@ -45,6 +45,7 @@ make jocs-static
 
 ## Apuntes a hacer:
 
+- Es funcional con todos los juegos de prueba y es una versión sencilla y, posiblemente tenga errores al detectar programas complejos o muy grandes.
 - La mayoria de juegos de prueva son inofensivos aunque pueden saturar un poco los recursos del sistema.
 - Hay ciertos juegos como fork_bomb que pueden llegar a provocar un apagado del ordenador
 
