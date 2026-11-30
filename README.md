@@ -1,10 +1,13 @@
+# Usar bajo riesgo y responsabilidad del usuario.
+
+
 # Proyecto SO: sandbox con análisis de comportamiento
 
 Librerias necessarias:
 
 sudo dnf install libseccomp-devel     # Fedora
 
-sudo apt install libseccomp-devel     # Debian/Ubuntu
+sudo apt install libseccomp-dev     # Debian/Ubuntu
 
 sudo dnf install audit-libs-devel     # Fedora
 
@@ -49,4 +52,4 @@ make jocs-static
 - La mayoria de juegos de prueva son inofensivos aunque pueden saturar un poco los recursos del sistema.
 - Hay ciertos juegos como fork_bomb que pueden llegar a provocar un apagado del ordenador
 
-## Usar bajo riesgo y responsabilidad del usuario.
+
